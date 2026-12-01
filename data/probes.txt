@@ -243,27 +243,28 @@ out: X
 ## sed-addr-zero
 family: sed
 title: 0,/regex/ address (GNU)
-fails: macos
+fails: macos busybox
 run: printf 'a\na\n' | sed '0,/a/s//X/'
 out: X\na
 
 ## sed-addr-step
 family: sed
 title: first~step address (GNU)
-fails: macos
+fails: macos busybox
 run: printf '1\n2\n3\n4\n' | sed -n '1~2p'
 out: 1\n3
 
 ## sed-cmd-Q
 family: sed
 title: Q command (quit without printing)
-fails: macos
+fails: macos busybox
 run: printf '1\n2\n' | sed '2Q'
 out: 1
 
 ## sed-u
 family: sed
 title: sed -u (unbuffered)
+fails: busybox
 run: echo a | sed -u 's/a/b/'
 out: b
 
@@ -308,7 +309,7 @@ out: a1
 ## grep-escape-d
 family: grep
 title: \d in grep -E / basic grep (not Perl mode)
-fails: gnu uutils busybox fedora
+fails: gnu uutils fedora
 run: echo a1 | grep -E 'a\d'
 out: a1
 note: Outside -P, \d is not a digit class. GNU grep warns "stray \ before d" and looks for the letter d.
@@ -316,6 +317,7 @@ note: Outside -P, \d is not a digit class. GNU grep warns "stray \ before d" and
 ## grep-r-nopath
 family: grep
 title: grep -r with no file operand searches the current directory
+fails: busybox
 setup: mkdir d && echo hit > d/f
 run: grep -r hit | sed 's|^\./||'
 out: d/f:hit
@@ -324,20 +326,21 @@ note: GNU grep prints d/f:hit, macOS grep prints ./d/f:hit; both search the curr
 ## grep-egrep
 family: grep
 title: egrep prints an obsolescence warning (GNU grep >= 3.8)
-fails: gnu uutils fedora
+fails: fedora
 run: echo a | egrep a 2>&1
 out: a
 
 ## grep-fgrep
 family: grep
 title: fgrep prints an obsolescence warning (GNU grep >= 3.8)
-fails: gnu uutils fedora
+fails: fedora
 run: echo a | fgrep a 2>&1
 out: a
 
 ## grep-include
 family: grep
 title: grep --include=GLOB
+fails: busybox
 setup: echo hit > a.txt && echo hit > b.md
 run: grep -r --include='*.txt' hit .
 out: ./a.txt:hit
@@ -345,6 +348,7 @@ out: ./a.txt:hit
 ## grep-exclude-dir
 family: grep
 title: grep --exclude-dir=DIR
+fails: busybox
 setup: mkdir x y && echo hit > x/f && echo hit > y/f
 run: grep -r --exclude-dir=y hit .
 out: ./x/f:hit
@@ -420,7 +424,7 @@ out: ./ab
 ## find-executable
 family: find
 title: find -executable
-fails: macos busybox
+fails: macos
 setup: touch x && chmod +x x
 run: find . -name x -executable
 out: ./x
@@ -451,7 +455,6 @@ out: ./new
 ## find-wholename
 family: find
 title: find -wholename
-fails: busybox
 setup: mkdir d && touch d/x
 run: find . -wholename './d/x'
 out: ./d/x
@@ -459,7 +462,6 @@ out: ./d/x
 ## find-maxdepth-late
 family: find
 title: -maxdepth after a test (GNU prints a warning)
-fails: gnu uutils fedora
 setup: mkdir -p a/b
 run: find . -name b -maxdepth 2 2>&1
 out: ./a/b
@@ -535,7 +537,7 @@ out: ""
 ## xargs-empty-runs
 family: xargs
 title: xargs runs the command once on empty input (GNU behaviour)
-fails: macos busybox
+fails: macos
 run: printf '' | xargs echo hi
 out: hi
 note: GNU xargs runs the command once with no arguments even when input is empty; BSD and BusyBox do not. `find ... | xargs rm` fails on GNU when nothing matches unless you add -r.
@@ -550,7 +552,7 @@ out: a b\nc
 ## xargs-a
 family: xargs
 title: xargs -a FILE
-fails: macos busybox
+fails: macos
 setup: printf 'a\n' > f
 run: xargs -a f echo
 out: a
@@ -558,7 +560,7 @@ out: a
 ## xargs-i-lower
 family: xargs
 title: xargs -i (deprecated GNU form of -I {})
-fails: macos busybox
+fails: macos
 run: echo a | xargs -i echo '<{}>'
 out: <a>
 
@@ -571,6 +573,7 @@ out: <a>
 ## xargs-null-long
 family: xargs
 title: xargs --null
+fails: busybox
 run: printf 'a\000' | xargs --null echo
 out: a
 
@@ -633,6 +636,7 @@ out: 20240102
 ## date-pct-N
 family: coreutils
 title: date +%N (nanoseconds)
+fails: busybox
 run: date +%N | grep -Eq '^[0-9]{9}$' && echo ok
 out: ok
 note: Where %N is not supported, date prints a literal N, so timestamps silently lose precision.
@@ -794,6 +798,7 @@ out: abc
 ## base64-decode-long
 family: coreutils
 title: base64 --decode
+fails: busybox
 run: printf YWJj | base64 --decode
 out: abc
 
@@ -842,7 +847,6 @@ out: ok
 ## sort-V
 family: coreutils
 title: sort -V (version sort)
-fails: busybox
 run: printf '1.10\n1.9\n' | sort -V
 out: 1.9\n1.10
 
@@ -855,6 +859,7 @@ out: 3\n2K\n1M
 ## sort-R
 family: coreutils
 title: sort -R (random order)
+fails: busybox
 run: printf '1\n' | sort -R
 out: 1
 
@@ -875,7 +880,7 @@ out: ab
 ## tail-plus-obsolete
 family: coreutils
 title: tail +N (obsolete form of tail -n +N)
-fails: gnu uutils fedora
+fails: fedora
 run: printf '1\n2\n' | tail +2
 out: 2
 
@@ -924,7 +929,6 @@ out: ok
 ## grep-option-after-operand
 family: grep
 title: grep PATTERN FILE -c (option after an operand)
-fails: busybox
 setup: printf 'a\n' > f
 run: grep a f -c
 out: 1
@@ -933,7 +937,7 @@ note: GNU tools reorder argv so options may follow operands. BSD tools and musl-
 ## ls-option-after-operand
 family: coreutils
 title: ls DIR -a (option after an operand)
-fails: macos busybox
+fails: macos
 setup: mkdir d && touch d/.h
 run: ls d -a | grep -c '^\.h$'
 out: 1
@@ -941,7 +945,7 @@ out: 1
 ## rm-option-after-operand
 family: coreutils
 title: rm FILE -f (option after an operand)
-fails: macos busybox
+fails: macos
 setup: mkdir d && touch d/f
 run: rm d -r && test ! -e d && echo ok
 out: ok
@@ -949,7 +953,7 @@ out: ok
 ## cp-option-after-operand
 family: coreutils
 title: cp SRC DST -r (option after operands)
-fails: macos busybox
+fails: macos
 setup: mkdir d && touch d/f
 run: cp d e -r && ls e
 out: f
@@ -957,7 +961,7 @@ out: f
 ## mv-option-after-operand
 family: coreutils
 title: mv SRC DST -f (option after operands)
-fails: macos busybox
+fails: macos
 setup: touch a
 run: mv a b -f && ls
 out: b
@@ -965,14 +969,14 @@ out: b
 ## mkdir-option-after-operand
 family: coreutils
 title: mkdir DIR -p (option after an operand)
-fails: macos busybox
+fails: macos
 run: mkdir a/b -p && test -d a/b && echo ok
 out: ok
 
 ## chmod-option-after-operand
 family: coreutils
 title: chmod MODE FILE -R (option after operands)
-fails: macos busybox
+fails: macos
 setup: mkdir d && touch d/f
 run: chmod 700 d -R && ls -l d | grep -c '^-rwx'
 out: 1
@@ -980,7 +984,7 @@ out: 1
 ## ln-option-after-operand
 family: coreutils
 title: ln TARGET LINK -s (option after operands)
-fails: macos busybox
+fails: macos
 setup: touch t
 run: ln t l -s && test -L l && echo ok
 out: ok
@@ -988,7 +992,7 @@ out: ok
 ## touch-option-after-operand
 family: coreutils
 title: touch FILE -c (option after an operand)
-fails: macos busybox
+fails: macos
 run: touch f -c && test ! -e f && echo ok
 out: ok
 
@@ -1003,7 +1007,7 @@ out: 1
 ## tail-option-after-operand
 family: coreutils
 title: tail FILE -n N (option after an operand)
-fails: macos busybox
+fails: macos
 setup: printf '1\n2\n' > f
 run: tail f -n 1
 out: 2
@@ -1011,7 +1015,6 @@ out: 2
 ## sort-option-after-operand
 family: coreutils
 title: sort FILE -r (option after an operand)
-fails: busybox
 setup: printf 'a\nb\n' > f
 run: sort f -r
 out: b\na
@@ -1019,7 +1022,7 @@ out: b\na
 ## cat-option-after-operand
 family: coreutils
 title: cat FILE -n (option after an operand)
-fails: macos busybox
+fails: macos
 setup: printf 'a\n' > f
 run: cat f -n | tr -d ' \t'
 out: 1a
@@ -1027,7 +1030,7 @@ out: 1a
 ## wc-option-after-operand
 family: coreutils
 title: wc FILE -l (option after an operand)
-fails: macos busybox
+fails: macos
 setup: printf 'a\n' > f
 run: wc f -l | awk '{ print $1 }'
 out: 1
@@ -1037,7 +1040,7 @@ out: 1
 ## cp-parents
 family: coreutils
 title: cp --parents
-fails: macos busybox
+fails: macos
 setup: mkdir -p a/b out && touch a/b/f
 run: cp --parents a/b/f out && ls out/a/b
 out: f
@@ -1068,7 +1071,7 @@ out: g
 ## cp-reflink
 family: coreutils
 title: cp --reflink=auto
-fails: macos busybox
+fails: macos
 setup: touch f
 run: cp --reflink=auto f g && echo ok
 out: ok
@@ -1093,7 +1096,7 @@ out: f
 ## ln-r
 family: coreutils
 title: ln -r (relative symlink)
-fails: macos
+fails: macos busybox
 setup: mkdir d && touch d/f
 run: ln -sr d/f l && readlink l
 out: d/f
@@ -1124,13 +1127,14 @@ out: ok
 ## touch-d-iso
 family: coreutils
 title: touch -d YYYY-MM-DDThh:mm:ss — portable
+fails: busybox
 run: touch -d 2024-01-02T03:04:05 f && echo ok
 out: ok
 
 ## touch-date-long
 family: coreutils
 title: touch --date=DATE
-fails: macos busybox
+fails: macos
 run: touch --date=2024-01-02 f && echo ok
 out: ok
 
@@ -1177,7 +1181,7 @@ out: ok
 ## awk-gensub
 family: awk
 title: gensub() (gawk only)
-fails: macos gnu uutils busybox
+fails: macos gnu uutils
 run: echo ab | awk '{ print gensub(/a/, "X", "g") }'
 out: Xb
 
@@ -1212,7 +1216,7 @@ out: 12
 ## awk-ignorecase
 family: awk
 title: IGNORECASE = 1 (gawk only; silently ignored elsewhere)
-fails: macos gnu uutils busybox
+fails: macos gnu uutils
 run: echo ABC | awk 'BEGIN { IGNORECASE = 1 } /abc/ { print "ok" }'
 out: ok
 
@@ -1409,7 +1413,7 @@ out: d41d8cd9
 ## cmd-shasum
 family: avail
 title: shasum -a 256 (Perl script shipped with macOS)
-fails: busybox
+fails: gnu uutils busybox fedora
 run: printf '' | shasum -a 256 | cut -c1-8
 out: e3b0c442
 
@@ -1451,21 +1455,21 @@ out: ok
 ## cmd-ip
 family: avail
 title: ip command (iproute2)
-fails: macos
+fails: macos gnu uutils fedora
 run: command -v ip >/dev/null && echo ok
 out: ok
 
 ## cmd-ss
 family: avail
 title: ss command
-fails: macos
+fails: macos gnu uutils busybox fedora
 run: command -v ss >/dev/null && echo ok
 out: ok
 
 ## cmd-xdg-open
 family: avail
 title: xdg-open command
-fails: macos
+fails: macos gnu uutils busybox fedora
 run: command -v xdg-open >/dev/null && echo ok
 out: ok
 
@@ -1479,7 +1483,7 @@ out: ok
 ## cmd-wget
 family: avail
 title: wget command
-fails: macos
+fails: macos gnu uutils fedora
 run: command -v wget >/dev/null && echo ok
 out: ok
 
@@ -1550,7 +1554,7 @@ out: ok
 ## cmd-python
 family: avail
 title: python (unversioned)
-fails: macos gnu uutils busybox
+fails: macos gnu uutils busybox fedora
 run: command -v python >/dev/null && echo ok
 out: ok
 
@@ -1626,7 +1630,7 @@ out: a\tb
 ## sh-herestring
 family: sh
 title: <<< here-strings in sh
-fails: gnu uutils
+fails: gnu uutils busybox
 run: cat <<< hi
 out: hi
 
@@ -1662,7 +1666,7 @@ note: dash parses `cmd &> f` as `cmd &` followed by `> f`: the command runs in t
 ## sh-pipefail
 family: sh
 title: set -o pipefail in sh
-fails: gnu uutils
+fails: gnu
 run: set -o pipefail && echo ok
 out: ok
 
@@ -1676,7 +1680,6 @@ out: ok
 ## sh-read-p
 family: sh
 title: read -p PROMPT in sh
-fails: gnu uutils
 run: echo x | { read -p q v; echo "$v"; }
 out: x
 
@@ -1690,7 +1693,7 @@ out: 2
 ## sh-arith-command
 family: sh
 title: (( ... )) arithmetic command in sh
-fails: gnu uutils
+fails: gnu uutils busybox
 run: (( x = 1 + 1 )); echo "$x"
 out: 2
 
@@ -1704,7 +1707,7 @@ out: ok
 ## sh-process-substitution
 family: sh
 title: <(...) process substitution in sh
-fails: macos gnu uutils busybox
+fails: macos gnu uutils
 run: cat <(echo hi)
 out: hi
 
@@ -1746,14 +1749,14 @@ out: 1
 ## sh-trap-err
 family: sh
 title: trap ... ERR in sh
-fails: gnu uutils busybox
+fails: gnu uutils
 run: trap 'true' ERR && echo ok
 out: ok
 
 ## sh-plus-equals
 family: sh
 title: var+=value in sh
-fails: gnu uutils
+fails: gnu uutils busybox
 run: x=a; x+=b; echo "$x"
 out: ab
 

@@ -208,7 +208,7 @@ Results marked *documented* are expectations that have not yet been run on that 
 
 - **Static analysis.** Arguments built at runtime (`sed $flags`) are not judged. Platform branches are recognised when they test `uname`, `$OSTYPE`, `--version` or `command -v`. Other guards (for example a variable set earlier from `uname`) are not, so use `# unportable: ignore` there.
 - **One macOS version.** The macOS profile is macOS 26. Older releases lack more (for example, `sha256sum` and the newer `sed` escapes), so this profile is lenient for them.
-- **Linux columns** are documented until the CI matrix runs. The [CI workflow](.github/workflows/ci.yml) does that on every push and weekly.
+- **Verified on:** macOS 26.7, Ubuntu 24.04.5, Ubuntu 26.04.1, Alpine 3.24, Fedora 45 (December 2026). CI re-verifies monthly.
 - **Not covered:** PowerShell/cmd on Windows, and packages missing from minimal containers (for example `curl` in `alpine`).
 
 ## License
