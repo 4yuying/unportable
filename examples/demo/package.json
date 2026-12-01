@@ -1,0 +1,9 @@
+{
+  "name": "demo",
+  "private": true,
+  "scripts": {
+    "clean": "find . -name '*.log' | xargs -r rm",
+    "version:print": "grep -oP '\"version\": \"\\K[^\"]+' package.json",
+    "lint:env": "[[ -f .env ]] && source .env; echo linted"
+  }
+}

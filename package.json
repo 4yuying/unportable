@@ -1,0 +1,16 @@
+{
+  "name": "unportable",
+  "version": "0.1.0",
+  "description": "Catch shell commands that only work on your machine: a verified compatibility matrix for GNU, macOS/BSD, BusyBox and uutils, a linter and an agent hook.",
+  "type": "module",
+  "bin": { "unportable": "./bin/unportable.js" },
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "author": "4yuying",
+  "files": ["bin", "src", "data", "vendor", "LICENSE", "README.md"],
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "probe": "node bin/unportable.js probe --stock"
+  },
+  "keywords": ["shell", "bash", "posix", "portability", "macos", "linux", "alpine", "busybox", "uutils", "gnu", "bsd", "lint", "agent-skill", "claude-code"]
+}

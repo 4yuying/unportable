@@ -1,0 +1,10 @@
+{
+  "name": "unportable",
+  "version": "0.1.0",
+  "description": "Stops Claude from running shell commands that break on this machine (GNU vs BSD vs BusyBox vs uutils), and lints scripts, Makefiles, CI workflows and Dockerfiles for portability.",
+  "author": { "name": "4yuying" },
+  "homepage": "https://github.com/4yuying/unportable",
+  "repository": "https://github.com/4yuying/unportable",
+  "license": "MIT",
+  "keywords": ["shell", "portability", "macos", "linux", "alpine", "hooks"]
+}

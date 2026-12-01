@@ -1,0 +1,1930 @@
+# unportable probe database
+#
+# Every rule in unportable points at one of these probes. A probe is a tiny,
+# self-contained shell test. `unportable probe` turns this file into a single
+# POSIX sh script, runs it on a machine, and records whether each construct
+# behaves the way its author most likely meant (usually the GNU behaviour).
+# CI runs the same script on macOS, Debian/Ubuntu, Ubuntu 26.04, Alpine and
+# Fedora, and the results become data/matrix.json.
+#
+# Format
+#   ## <probe-id>
+#   family:  sed | grep | find | xargs | coreutils | awk | tar | getopt | sh | bash | avail
+#   title:   one-line description
+#   fails:   profiles where we EXPECT the probe to fail (documented, before
+#            verification). Verified results in data/matrix.json win.
+#   requires: bash          (probe is "n/a" where bash is not installed)
+#   setup:   shell run first, output ignored
+#   run:     the construct under test; stdout is captured
+#   out:     expected stdout, as a printf %b argument (\n, \t, \\). "" = empty
+#   check:   extra shell test that must succeed after `run`
+#   note:    shown by `unportable explain`
+# A probe passes when `run` exits 0, stdout equals `out` (if given) and
+# `check` (if given) succeeds. Everything runs under the platform's /bin/sh
+# with LC_ALL=C, TZ=UTC and stdin from /dev/null, in a fresh empty directory.
+# Multi-line values use "key: |" followed by lines indented two spaces.
+
+# ─────────────────────────────── sed ───────────────────────────────
+
+## sed-i-nosuffix
+family: sed
+title: sed -i with no backup suffix (GNU form)
+fails: macos
+setup: printf 'a\n' > f
+run: sed -i 's/a/b/' f && cat f
+out: b
+note: BSD sed requires a suffix argument after -i, so the script is taken as the suffix and the file name as the script.
+
+## sed-i-e-separate
+family: sed
+title: sed -i -e (macOS reads -e as the backup suffix)
+fails: macos
+setup: printf 'a\n' > f
+run: sed -i -e 's/a/b/' f && cat f && ls
+out: b\nf
+note: On macOS this "works" but leaves a stray backup file named f-e next to every edited file.
+
+## sed-i-attached-suffix
+family: sed
+title: sed -i.bak (suffix attached to -i) — portable
+setup: printf 'a\n' > f
+run: sed -i.bak 's/a/b/' f && cat f f.bak
+out: b\na
+
+## sed-i-empty-separate
+family: sed
+title: sed -i '' (BSD form with an empty suffix argument)
+fails: gnu uutils busybox fedora
+setup: printf 'a\n' > f
+run: sed -i '' 's/a/b/' f && cat f
+out: b
+note: GNU and BusyBox sed take '' as the script and try to open the real script as a file.
+
+## sed-i-suffix-typo
+family: sed
+title: sed -ie / -in (letters after -i become the backup suffix)
+fails: macos gnu uutils busybox fedora
+setup: printf 'a\n' > f
+run: sed -ie 's/a/b/' f && ls
+out: f
+note: Everywhere, -ie means "-i with suffix e": the file is edited and a backup named fe is left behind.
+
+## sed-E
+family: sed
+title: sed -E (extended regular expressions)
+run: echo aa | sed -E 's/a+/X/'
+out: X
+
+## sed-r
+family: sed
+title: sed -r (GNU spelling of -E)
+run: echo aa | sed -r 's/a+/X/'
+out: X
+
+## sed-bre-plus
+family: sed
+title: GNU BRE escape \+ (one or more)
+fails: macos
+run: echo aaa | sed 's/a\+/X/'
+out: X
+note: In BSD basic regular expressions \+ is a literal plus sign, so nothing matches and no error is printed.
+
+## sed-bre-question
+family: sed
+title: GNU BRE escape \? (optional)
+fails: macos
+run: echo ab | sed 's/ax\?b/X/'
+out: X
+
+## sed-bre-alternation
+family: sed
+title: GNU BRE escape \| (alternation)
+fails: macos
+run: echo b | sed 's/a\|b/X/'
+out: X
+
+## sed-class-s
+family: sed
+title: \s (whitespace) in a sed regex
+fails: macos
+run: echo 'a b' | sed 's/\s/_/'
+out: a_b
+
+## sed-class-w
+family: sed
+title: \w (word character) in a sed regex
+fails: macos
+run: echo 'a-b' | sed 's/\w/X/g'
+out: X-X
+
+## sed-word-boundary-b
+family: sed
+title: \b (word boundary) in a sed regex
+fails: macos
+run: echo 'cat concat' | sed 's/\bcat\b/X/g'
+out: X concat
+
+## sed-word-boundary-angle
+family: sed
+title: \< and \> (word boundaries) in a sed regex
+fails: macos
+run: echo 'cat concat' | sed 's/\<cat\>/X/g'
+out: X concat
+
+## sed-posix-class
+family: sed
+title: [[:space:]] character class — portable
+run: echo 'a b' | sed 's/[[:space:]]/_/'
+out: a_b
+
+## sed-repl-newline
+family: sed
+title: \n in a sed replacement inserts a newline
+run: echo ab | sed 's/a/&\n/'
+out: a\nb
+note: BSD sed inserts the letter n instead of a newline.
+
+## sed-regex-tab
+family: sed
+title: \t in a sed regex matches a tab
+setup: printf 'a\tb\n' > f
+run: sed 's/\t/_/' f
+out: a_b
+
+## sed-repl-tab
+family: sed
+title: \t in a sed replacement inserts a tab
+run: echo ab | sed 's/a/\t/'
+out: \tb
+
+## sed-append-oneliner
+family: sed
+title: one-line a text (GNU form of the append command)
+fails: macos
+run: printf 'x\n' | sed '1a hello'
+out: x\nhello
+
+## sed-insert-oneliner
+family: sed
+title: one-line i text (GNU form of the insert command)
+fails: macos
+run: printf 'x\n' | sed '1i hello'
+out: hello\nx
+
+## sed-change-oneliner
+family: sed
+title: one-line c text (GNU form of the change command)
+fails: macos
+run: printf 'x\n' | sed '1c hello'
+out: hello
+
+## sed-append-portable
+family: sed
+title: a\ followed by a newline — portable append
+run: |
+  printf 'x\n' | sed '1a\
+  hello'
+out: x\nhello
+
+## sed-label-semicolon
+family: sed
+title: label followed by ; on one line (:a;N;$!ba)
+fails: macos
+run: printf 'a\nb\n' | sed ':a;N;$!ba;s/\n/ /g'
+out: a b
+note: BSD sed reads a label up to the end of the line, so ":a;N;$!ba;..." defines the label "a;N;$!ba;..." and the branch fails. Put each label on its own line or use separate -e arguments.
+
+## sed-label-portable
+family: sed
+title: labels in separate -e arguments — portable
+run: printf 'a\nb\n' | sed -e ':a' -e 'N' -e '$!ba' -e 's/\n/ /g'
+out: a b
+
+## sed-append-backslash-text
+family: sed
+title: a\text on the same line
+fails: macos
+run: printf 'x\n' | sed '1a\hello'
+out: x\nhello
+
+## sed-repl-case
+family: sed
+title: \U \L \u \l case conversion in a replacement
+fails: macos busybox
+run: echo ab | sed 's/a/\U&/'
+out: Ab
+
+## sed-brace-nosemicolon
+family: sed
+title: { ... } block without ; before }
+fails: macos
+run: echo xa | sed '/x/{s/a/b/}'
+out: xb
+
+## sed-brace-semicolon
+family: sed
+title: { ...; } block with ; before } — portable
+run: echo xa | sed '/x/{s/a/b/;}'
+out: xb
+
+## sed-z
+family: sed
+title: sed -z (NUL-separated input)
+fails: macos busybox
+run: printf 'a\000b\000' | sed -z 's/a/X/' | tr '\000' '\n'
+out: X\nb
+
+## sed-I-flag
+family: sed
+title: s///I (case-insensitive substitute flag)
+run: echo A | sed 's/a/X/I'
+out: X
+
+## sed-addr-zero
+family: sed
+title: 0,/regex/ address (GNU)
+fails: macos
+run: printf 'a\na\n' | sed '0,/a/s//X/'
+out: X\na
+
+## sed-addr-step
+family: sed
+title: first~step address (GNU)
+fails: macos
+run: printf '1\n2\n3\n4\n' | sed -n '1~2p'
+out: 1\n3
+
+## sed-cmd-Q
+family: sed
+title: Q command (quit without printing)
+fails: macos
+run: printf '1\n2\n' | sed '2Q'
+out: 1
+
+## sed-u
+family: sed
+title: sed -u (unbuffered)
+run: echo a | sed -u 's/a/b/'
+out: b
+
+## sed-long-regexp-extended
+family: sed
+title: sed --regexp-extended
+fails: macos
+run: echo aa | sed --regexp-extended 's/a+/X/'
+out: X
+
+## sed-long-in-place
+family: sed
+title: sed --in-place
+fails: macos
+setup: printf 'a\n' > f
+run: sed --in-place 's/a/b/' f && cat f
+out: b
+
+## sed-long-expression
+family: sed
+title: sed --expression=SCRIPT
+fails: macos
+run: echo a | sed --expression='s/a/b/'
+out: b
+
+## sed-long-quiet
+family: sed
+title: sed --quiet / --silent
+fails: macos
+run: echo a | sed --quiet p
+out: a
+
+# ─────────────────────────────── grep ──────────────────────────────
+
+## grep-P
+family: grep
+title: grep -P (Perl regular expressions)
+fails: macos busybox
+run: echo a1 | grep -P 'a\d'
+out: a1
+
+## grep-escape-d
+family: grep
+title: \d in grep -E / basic grep (not Perl mode)
+fails: gnu uutils busybox fedora
+run: echo a1 | grep -E 'a\d'
+out: a1
+note: Outside -P, \d is not a digit class. GNU grep warns "stray \ before d" and looks for the letter d.
+
+## grep-r-nopath
+family: grep
+title: grep -r with no file operand searches the current directory
+setup: mkdir d && echo hit > d/f
+run: grep -r hit | sed 's|^\./||'
+out: d/f:hit
+note: GNU grep prints d/f:hit, macOS grep prints ./d/f:hit; both search the current directory.
+
+## grep-egrep
+family: grep
+title: egrep prints an obsolescence warning (GNU grep >= 3.8)
+fails: gnu uutils fedora
+run: echo a | egrep a 2>&1
+out: a
+
+## grep-fgrep
+family: grep
+title: fgrep prints an obsolescence warning (GNU grep >= 3.8)
+fails: gnu uutils fedora
+run: echo a | fgrep a 2>&1
+out: a
+
+## grep-include
+family: grep
+title: grep --include=GLOB
+setup: echo hit > a.txt && echo hit > b.md
+run: grep -r --include='*.txt' hit .
+out: ./a.txt:hit
+
+## grep-exclude-dir
+family: grep
+title: grep --exclude-dir=DIR
+setup: mkdir x y && echo hit > x/f && echo hit > y/f
+run: grep -r --exclude-dir=y hit .
+out: ./x/f:hit
+
+## grep-ere-b
+family: grep
+title: \b word boundary in grep -E
+run: echo 'cat concat' | grep -oE '\bcat\b'
+out: cat
+
+## grep-ere-s
+family: grep
+title: \s in grep -E
+run: echo 'a b' | grep -E 'a\sb'
+out: a b
+
+## grep-ere-w
+family: grep
+title: \w in grep -E
+run: echo 'a_b-' | grep -oE '\w+'
+out: a_b
+
+# ─────────────────────────────── find ──────────────────────────────
+
+## find-nopath
+family: find
+title: find with no starting path (GNU defaults to .)
+fails: macos
+setup: touch x
+run: find -name x
+out: ./x
+
+## find-bsd-options
+family: find
+title: find -d / -x / -s (BSD options before the path)
+fails: gnu uutils busybox fedora
+setup: mkdir -p a/b
+run: find -dx . -name b
+out: ./a/b
+note: BSD find takes -d (depth-first), -x (stay on one file system) and -s (sorted) as options before the path. GNU find reads them as the start of an expression and fails with "paths must precede expression". Use -depth / -xdev after the path instead.
+
+## find-xdev-depth
+family: find
+title: find PATH -depth -xdev — portable
+setup: mkdir -p a/b
+run: find . -depth -xdev -name b
+out: ./a/b
+
+## find-printf
+family: find
+title: find -printf
+fails: macos busybox
+setup: touch x
+run: find . -name x -printf '%f\n'
+out: x
+
+## find-regextype
+family: find
+title: find -regextype
+fails: macos busybox
+setup: touch ab
+run: find . -regextype posix-extended -regex '.*/a+b'
+out: ./ab
+
+## find-E
+family: find
+title: find -E (BSD extended regex flag)
+fails: gnu uutils busybox fedora
+setup: touch ab
+run: find -E . -regex '.*/a+b'
+out: ./ab
+
+## find-executable
+family: find
+title: find -executable
+fails: macos busybox
+setup: touch x && chmod +x x
+run: find . -name x -executable
+out: ./x
+
+## find-readable
+family: find
+title: find -readable
+fails: macos busybox
+setup: touch x
+run: find . -name x -readable
+out: ./x
+
+## find-delete
+family: find
+title: find -delete
+setup: mkdir d && touch d/x
+run: find d -name x -delete && ls d
+out: ""
+
+## find-newermt
+family: find
+title: find -newermt DATE
+fails: busybox
+setup: touch -t 202001010000 old && touch new
+run: find . -type f -newermt '2021-01-01'
+out: ./new
+
+## find-wholename
+family: find
+title: find -wholename
+fails: busybox
+setup: mkdir d && touch d/x
+run: find . -wholename './d/x'
+out: ./d/x
+
+## find-maxdepth-late
+family: find
+title: -maxdepth after a test (GNU prints a warning)
+fails: gnu uutils fedora
+setup: mkdir -p a/b
+run: find . -name b -maxdepth 2 2>&1
+out: ./a/b
+
+## find-perm-plus
+family: find
+title: find -perm +MODE (removed from GNU find)
+fails: gnu uutils fedora
+setup: touch x && chmod 755 x
+run: find . -name x -perm +111
+out: ./x
+
+## find-perm-slash
+family: find
+title: find -perm /MODE (any of these bits)
+fails: macos
+setup: touch x && chmod 755 x
+run: find . -name x -perm /111
+out: ./x
+
+## find-perm-dash
+family: find
+title: find -perm -MODE (all of these bits) — portable
+setup: touch x && chmod 755 x
+run: find . -name x -perm -100
+out: ./x
+
+## find-depth-n
+family: find
+title: find -depth N (BSD depth test)
+fails: gnu uutils busybox fedora
+setup: mkdir -p a/b
+run: find . -depth 2
+out: ./a/b
+
+## find-quit
+family: find
+title: find -quit
+setup: touch x y
+run: find . -type f -print -quit | wc -l | tr -d ' '
+out: 1
+
+## find-empty
+family: find
+title: find -empty
+setup: mkdir e
+run: find . -empty
+out: ./e
+
+## find-samefile
+family: find
+title: find -samefile
+fails: busybox
+setup: touch x && ln x y
+run: find . -samefile x | sort
+out: ./x\n./y
+
+## find-maxdepth
+family: find
+title: find -maxdepth / -mindepth
+setup: mkdir -p a/b/c
+run: find . -mindepth 2 -maxdepth 2
+out: ./a/b
+
+# ─────────────────────────────── xargs ─────────────────────────────
+
+## xargs-r
+family: xargs
+title: xargs -r (do not run on empty input)
+run: printf '' | xargs -r echo hi
+out: ""
+
+## xargs-empty-runs
+family: xargs
+title: xargs runs the command once on empty input (GNU behaviour)
+fails: macos busybox
+run: printf '' | xargs echo hi
+out: hi
+note: GNU xargs runs the command once with no arguments even when input is empty; BSD and BusyBox do not. `find ... | xargs rm` fails on GNU when nothing matches unless you add -r.
+
+## xargs-d
+family: xargs
+title: xargs -d DELIM
+fails: macos busybox
+run: printf 'a b\nc\n' | xargs -d '\n' -n1 echo
+out: a b\nc
+
+## xargs-a
+family: xargs
+title: xargs -a FILE
+fails: macos busybox
+setup: printf 'a\n' > f
+run: xargs -a f echo
+out: a
+
+## xargs-i-lower
+family: xargs
+title: xargs -i (deprecated GNU form of -I {})
+fails: macos busybox
+run: echo a | xargs -i echo '<{}>'
+out: <a>
+
+## xargs-I
+family: xargs
+title: xargs -I {} — portable
+run: echo a | xargs -I {} echo '<{}>'
+out: <a>
+
+## xargs-null-long
+family: xargs
+title: xargs --null
+run: printf 'a\000' | xargs --null echo
+out: a
+
+## xargs-0
+family: xargs
+title: xargs -0 — portable
+run: printf 'a\000' | xargs -0 echo
+out: a
+
+## xargs-P
+family: xargs
+title: xargs -P N (parallel)
+run: printf '1\n2\n' | xargs -P 2 -n 1 echo | sort
+out: 1\n2
+
+# ─────────────────────────────── date ──────────────────────────────
+
+## date-d-iso
+family: coreutils
+title: date -d '2024-01-02' (parse a date)
+fails: macos
+run: date -d '2024-01-02' +%Y%m%d
+out: 20240102
+
+## date-d-epoch
+family: coreutils
+title: date -d @SECONDS
+fails: macos
+run: date -d @86400 +%Y-%m-%d
+out: 1970-01-02
+
+## date-d-relative
+family: coreutils
+title: date -d with relative words ('+1 day', 'yesterday')
+fails: macos busybox
+run: date -d '2024-01-02 +1 day' +%F
+out: 2024-01-03
+
+## date-d-yesterday
+family: coreutils
+title: date -d yesterday
+fails: macos busybox
+run: date -d yesterday +%Y | grep -Eq '^[0-9]{4}$' && echo ok
+out: ok
+
+## date-v
+family: coreutils
+title: date -v+1d (BSD date arithmetic)
+fails: gnu uutils busybox fedora
+run: date -v+1d +%Y | grep -Eq '^[0-9]{4}$' && echo ok
+out: ok
+
+## date-j-f
+family: coreutils
+title: date -j -f FORMAT (BSD date parsing)
+fails: gnu uutils busybox fedora
+run: date -j -f '%Y-%m-%d' 2024-01-02 +%Y%m%d
+out: 20240102
+
+## date-pct-N
+family: coreutils
+title: date +%N (nanoseconds)
+run: date +%N | grep -Eq '^[0-9]{9}$' && echo ok
+out: ok
+note: Where %N is not supported, date prints a literal N, so timestamps silently lose precision.
+
+## date-r-file
+family: coreutils
+title: date -r FILE (modification time of a file)
+setup: touch -t 202001020304 f
+run: date -r f +%Y
+out: 2020
+
+## date-r-seconds
+family: coreutils
+title: date -r SECONDS (BSD: format an epoch value)
+fails: gnu uutils busybox fedora
+run: date -r 86400 +%F
+out: 1970-01-02
+
+## date-I
+family: coreutils
+title: date -I (ISO 8601 date)
+run: date -I | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' && echo ok
+out: ok
+
+## date-iso-long
+family: coreutils
+title: date --iso-8601=seconds
+fails: macos busybox
+run: date --iso-8601=seconds | grep -q T && echo ok
+out: ok
+
+## date-rfc3339
+family: coreutils
+title: date --rfc-3339=seconds
+fails: macos busybox
+run: date --rfc-3339=seconds | grep -q ' ' && echo ok
+out: ok
+
+## date-utc-long
+family: coreutils
+title: date --utc
+fails: macos
+run: date --utc +%Y | grep -Eq '^[0-9]{4}$' && echo ok
+out: ok
+
+## date-pct-dash
+family: coreutils
+title: date +%-m (no zero padding)
+run: date +%-m | grep -Eq '^[0-9]+$' && echo ok
+out: ok
+
+# ─────────────────────────────── stat ──────────────────────────────
+
+## stat-c
+family: coreutils
+title: stat -c FORMAT (GNU format flag)
+fails: macos
+setup: printf abc > f
+run: stat -c %s f
+out: 3
+
+## stat-format-long
+family: coreutils
+title: stat --format=FORMAT
+fails: macos busybox
+setup: printf abc > f
+run: stat --format=%s f
+out: 3
+
+## stat-printf
+family: coreutils
+title: stat --printf=FORMAT
+fails: macos busybox
+setup: printf abc > f
+run: stat --printf='%s' f
+out: 3
+
+## stat-f-bsd
+family: coreutils
+title: stat -f FORMAT (BSD format flag; GNU -f means file system)
+fails: gnu uutils busybox fedora
+setup: printf abc > f
+run: stat -f %z f
+out: 3
+
+# ─────────────────────────── readlink / realpath ───────────────────
+
+## readlink-f
+family: coreutils
+title: readlink -f
+setup: mkdir d && ln -s d l
+run: readlink -f l | sed 's|.*/||'
+out: d
+
+## readlink-e
+family: coreutils
+title: readlink -e
+fails: macos busybox
+run: readlink -e . >/dev/null && echo ok
+out: ok
+
+## readlink-m
+family: coreutils
+title: readlink -m
+fails: macos busybox
+run: readlink -m ./nope/x >/dev/null && echo ok
+out: ok
+
+## realpath-cmd
+family: coreutils
+title: realpath
+run: realpath . >/dev/null && echo ok
+out: ok
+
+## realpath-relative-to
+family: coreutils
+title: realpath --relative-to=DIR
+fails: macos busybox
+setup: mkdir -p a/b
+run: realpath --relative-to=a a/b
+out: b
+
+## realpath-m
+family: coreutils
+title: realpath -m (allow missing components)
+fails: macos busybox
+run: realpath -m ./nope/x >/dev/null && echo ok
+out: ok
+
+# ─────────────────────────────── base64 ────────────────────────────
+
+## base64-w
+family: coreutils
+title: base64 -w 0 (disable line wrapping)
+run: printf abc | base64 -w 0
+out: YWJj
+
+## base64-wraps
+family: coreutils
+title: base64 wraps output at 76 columns by default
+fails: macos
+run: head -c 100 /dev/zero | base64 | wc -l | tr -d ' '
+out: 2
+note: GNU, uutils and BusyBox wrap encoded output at 76 columns; macOS prints one line. A value captured with $(base64 ...) can contain newlines on Linux.
+
+## base64-d
+family: coreutils
+title: base64 -d (decode)
+run: printf YWJj | base64 -d
+out: abc
+
+## base64-D
+family: coreutils
+title: base64 -D (old macOS decode flag)
+fails: gnu busybox fedora
+run: printf YWJj | base64 -D
+out: abc
+
+## base64-decode-long
+family: coreutils
+title: base64 --decode
+run: printf YWJj | base64 --decode
+out: abc
+
+# ─────────────────────────────── mktemp ────────────────────────────
+
+## mktemp-noargs
+family: coreutils
+title: mktemp with no template
+run: f=$(mktemp) && test -f "$f" && rm -f "$f" && echo ok
+out: ok
+
+## mktemp-d-noargs
+family: coreutils
+title: mktemp -d with no template
+run: d=$(mktemp -d) && test -d "$d" && rmdir "$d" && echo ok
+out: ok
+
+## mktemp-t-prefix
+family: coreutils
+title: mktemp -t PREFIX (BSD: prefix in $TMPDIR)
+fails: gnu uutils busybox fedora
+run: f=$(mktemp -t up) && test -f "$f" && rm -f "$f" && echo ok
+out: ok
+
+## mktemp-suffix
+family: coreutils
+title: mktemp --suffix=SUFFIX
+fails: macos busybox
+run: f=$(mktemp --suffix=.txt) && case "$f" in *.txt) rm -f "$f"; echo ok;; esac
+out: ok
+
+## mktemp-p
+family: coreutils
+title: mktemp -p DIR TEMPLATE
+run: f=$(mktemp -p . up.XXXXXX) && test -f "$f" && echo ok
+out: ok
+
+## mktemp-template
+family: coreutils
+title: mktemp "${TMPDIR:-/tmp}/name.XXXXXX" — portable
+run: f=$(mktemp "${TMPDIR:-/tmp}/up.XXXXXX") && test -f "$f" && rm -f "$f" && echo ok
+out: ok
+
+# ─────────────────────────────── sort / head / tail ────────────────
+
+## sort-V
+family: coreutils
+title: sort -V (version sort)
+fails: busybox
+run: printf '1.10\n1.9\n' | sort -V
+out: 1.9\n1.10
+
+## sort-h
+family: coreutils
+title: sort -h (human-readable sizes)
+run: printf '2K\n1M\n3\n' | sort -h
+out: 3\n2K\n1M
+
+## sort-R
+family: coreutils
+title: sort -R (random order)
+run: printf '1\n' | sort -R
+out: 1
+
+## head-n-negative
+family: coreutils
+title: head -n -N (all but the last N lines)
+fails: macos
+run: printf '1\n2\n3\n' | head -n -1
+out: 1\n2
+
+## head-c-negative
+family: coreutils
+title: head -c -N (all but the last N bytes)
+fails: macos
+run: printf 'abc' | head -c -1
+out: ab
+
+## tail-plus-obsolete
+family: coreutils
+title: tail +N (obsolete form of tail -n +N)
+fails: gnu uutils fedora
+run: printf '1\n2\n' | tail +2
+out: 2
+
+## tail-n-plus
+family: coreutils
+title: tail -n +N — portable
+run: printf '1\n2\n' | tail -n +2
+out: 2
+
+## tail-r
+family: coreutils
+title: tail -r (BSD reverse)
+fails: gnu uutils busybox fedora
+run: printf '1\n2\n' | tail -r
+out: 2\n1
+
+# ─────────────────────────────── ls ────────────────────────────────
+
+## ls-color
+family: coreutils
+title: ls --color=WHEN
+run: ls --color=never >/dev/null && echo ok
+out: ok
+
+## ls-time-style
+family: coreutils
+title: ls --time-style=STYLE
+fails: macos busybox
+run: ls -l --time-style=+%Y >/dev/null && echo ok
+out: ok
+
+## ls-full-time
+family: coreutils
+title: ls --full-time
+fails: macos
+run: ls --full-time >/dev/null && echo ok
+out: ok
+
+## ls-group-dirs-first
+family: coreutils
+title: ls --group-directories-first
+fails: macos
+run: ls --group-directories-first >/dev/null && echo ok
+out: ok
+
+## grep-option-after-operand
+family: grep
+title: grep PATTERN FILE -c (option after an operand)
+fails: busybox
+setup: printf 'a\n' > f
+run: grep a f -c
+out: 1
+note: GNU tools reorder argv so options may follow operands. BSD tools and musl-based BusyBox stop at the first operand and treat the option as a file name. macOS grep is GNU-compatible here; macOS ls, rm, cp and friends are not.
+
+## ls-option-after-operand
+family: coreutils
+title: ls DIR -a (option after an operand)
+fails: macos busybox
+setup: mkdir d && touch d/.h
+run: ls d -a | grep -c '^\.h$'
+out: 1
+
+## rm-option-after-operand
+family: coreutils
+title: rm FILE -f (option after an operand)
+fails: macos busybox
+setup: mkdir d && touch d/f
+run: rm d -r && test ! -e d && echo ok
+out: ok
+
+## cp-option-after-operand
+family: coreutils
+title: cp SRC DST -r (option after operands)
+fails: macos busybox
+setup: mkdir d && touch d/f
+run: cp d e -r && ls e
+out: f
+
+## mv-option-after-operand
+family: coreutils
+title: mv SRC DST -f (option after operands)
+fails: macos busybox
+setup: touch a
+run: mv a b -f && ls
+out: b
+
+## mkdir-option-after-operand
+family: coreutils
+title: mkdir DIR -p (option after an operand)
+fails: macos busybox
+run: mkdir a/b -p && test -d a/b && echo ok
+out: ok
+
+## chmod-option-after-operand
+family: coreutils
+title: chmod MODE FILE -R (option after operands)
+fails: macos busybox
+setup: mkdir d && touch d/f
+run: chmod 700 d -R && ls -l d | grep -c '^-rwx'
+out: 1
+
+## ln-option-after-operand
+family: coreutils
+title: ln TARGET LINK -s (option after operands)
+fails: macos busybox
+setup: touch t
+run: ln t l -s && test -L l && echo ok
+out: ok
+
+## touch-option-after-operand
+family: coreutils
+title: touch FILE -c (option after an operand)
+fails: macos busybox
+run: touch f -c && test ! -e f && echo ok
+out: ok
+
+## head-option-after-operand
+family: coreutils
+title: head FILE -n N (option after an operand)
+fails: macos busybox
+setup: printf '1\n2\n' > f
+run: head f -n 1
+out: 1
+
+## tail-option-after-operand
+family: coreutils
+title: tail FILE -n N (option after an operand)
+fails: macos busybox
+setup: printf '1\n2\n' > f
+run: tail f -n 1
+out: 2
+
+## sort-option-after-operand
+family: coreutils
+title: sort FILE -r (option after an operand)
+fails: busybox
+setup: printf 'a\nb\n' > f
+run: sort f -r
+out: b\na
+
+## cat-option-after-operand
+family: coreutils
+title: cat FILE -n (option after an operand)
+fails: macos busybox
+setup: printf 'a\n' > f
+run: cat f -n | tr -d ' \t'
+out: 1a
+
+## wc-option-after-operand
+family: coreutils
+title: wc FILE -l (option after an operand)
+fails: macos busybox
+setup: printf 'a\n' > f
+run: wc f -l | awk '{ print $1 }'
+out: 1
+
+# ─────────────────────────── cp / mv / ln / install ────────────────
+
+## cp-parents
+family: coreutils
+title: cp --parents
+fails: macos busybox
+setup: mkdir -p a/b out && touch a/b/f
+run: cp --parents a/b/f out && ls out/a/b
+out: f
+
+## cp-t
+family: coreutils
+title: cp -t DIR (target directory first)
+fails: macos
+setup: touch f && mkdir d
+run: cp -t d f && ls d
+out: f
+
+## cp-T
+family: coreutils
+title: cp -T (no target directory)
+fails: macos
+setup: mkdir s && touch s/f
+run: cp -rT s d && ls d
+out: f
+
+## cp-u
+family: coreutils
+title: cp -u (copy only when newer)
+fails: macos
+run: touch f && cp -u f g && ls g
+out: g
+
+## cp-reflink
+family: coreutils
+title: cp --reflink=auto
+fails: macos busybox
+setup: touch f
+run: cp --reflink=auto f g && echo ok
+out: ok
+
+## cp-n-exit
+family: coreutils
+title: cp -n exits 0 when the destination exists
+fails: macos
+setup: echo a > f && echo b > g
+run: cp -n f g; echo "rc=$?"
+out: rc=0
+note: GNU coreutils 9.2-9.4 changed cp -n to exit 1 when it skips a file; other versions and platforms exit 0.
+
+## mv-t
+family: coreutils
+title: mv -t DIR
+fails: macos
+setup: touch f && mkdir d
+run: mv -t d f && ls d
+out: f
+
+## ln-r
+family: coreutils
+title: ln -r (relative symlink)
+fails: macos
+setup: mkdir d && touch d/f
+run: ln -sr d/f l && readlink l
+out: d/f
+
+## install-D
+family: coreutils
+title: install -D (create leading directories)
+fails: macos
+setup: touch f
+run: install -D f a/b/f && ls a/b
+out: f
+
+## chmod-reference
+family: coreutils
+title: chmod --reference=FILE
+fails: macos busybox
+setup: touch a b && chmod 600 a
+run: chmod --reference=a b && ls -l b | cut -c1-10
+out: -rw-------
+
+## touch-d-natural
+family: coreutils
+title: touch -d 'yesterday' (free-form date)
+fails: macos busybox
+run: touch -d yesterday f && echo ok
+out: ok
+
+## touch-d-iso
+family: coreutils
+title: touch -d YYYY-MM-DDThh:mm:ss — portable
+run: touch -d 2024-01-02T03:04:05 f && echo ok
+out: ok
+
+## touch-date-long
+family: coreutils
+title: touch --date=DATE
+fails: macos busybox
+run: touch --date=2024-01-02 f && echo ok
+out: ok
+
+# ─────────────────────── wc / cut / split / seq ────────────────────
+
+## wc-l-padding
+family: coreutils
+title: $(wc -l < file) has no leading spaces
+fails: macos
+setup: printf 'a\n' > f
+run: test "$(wc -l < f)" = 1 && echo ok
+out: ok
+note: BSD wc pads counts with spaces, so a string comparison with "1" fails on macOS. Numeric tests (-eq) and arithmetic are fine.
+
+## cut-complement
+family: coreutils
+title: cut --complement
+fails: macos busybox
+run: echo a,b,c | cut -d, -f2 --complement
+out: a,c
+
+## split-d
+family: coreutils
+title: split -d (numeric suffixes)
+fails: busybox
+setup: printf '1\n2\n' > f
+run: split -d -l 1 f p && ls p*
+out: p00\np01
+
+## seq-cmd
+family: coreutils
+title: seq
+run: seq 1 3 | paste -s -d, -
+out: 1,2,3
+
+## getconf-nproc
+family: coreutils
+title: getconf _NPROCESSORS_ONLN — portable CPU count
+run: getconf _NPROCESSORS_ONLN | grep -Eq '^[0-9]+$' && echo ok
+out: ok
+
+# ─────────────────────────────── awk ───────────────────────────────
+
+## awk-gensub
+family: awk
+title: gensub() (gawk only)
+fails: macos gnu uutils busybox
+run: echo ab | awk '{ print gensub(/a/, "X", "g") }'
+out: Xb
+
+## awk-strftime
+family: awk
+title: strftime()
+fails: macos
+run: awk 'BEGIN { print strftime("%Y", 0, 1) }'
+out: 1970
+
+## awk-systime
+family: awk
+title: systime()
+fails: macos
+run: awk 'BEGIN { print (systime() > 1000000000) ? "ok" : "bad" }'
+out: ok
+
+## awk-asort
+family: awk
+title: asort() / asorti() (gawk only)
+fails: macos gnu uutils busybox
+run: awk 'BEGIN { a[1] = "b"; a[2] = "a"; n = asort(a); print a[1] }'
+out: a
+
+## awk-match-array
+family: awk
+title: match(s, re, arr) with a third argument (gawk only)
+fails: macos gnu uutils busybox
+run: echo ab12 | awk '{ match($0, /[0-9]+/, m); print m[0] }'
+out: 12
+
+## awk-ignorecase
+family: awk
+title: IGNORECASE = 1 (gawk only; silently ignored elsewhere)
+fails: macos gnu uutils busybox
+run: echo ABC | awk 'BEGIN { IGNORECASE = 1 } /abc/ { print "ok" }'
+out: ok
+
+## awk-bitwise
+family: awk
+title: and() / or() / xor() bit functions
+fails: macos gnu uutils
+run: awk 'BEGIN { print and(6, 3) }'
+out: 2
+
+## awk-length-array
+family: awk
+title: length(array)
+run: awk 'BEGIN { a[1]; a[2]; print length(a) }'
+out: 2
+
+## awk-interval
+family: awk
+title: regex intervals {n,m}
+run: echo aa | awk '/^a{2}$/ { print "ok" }'
+out: ok
+
+## awk-beginfile
+family: awk
+title: BEGINFILE / ENDFILE (gawk only)
+fails: macos gnu uutils busybox
+setup: echo a > f
+run: awk 'BEGINFILE { print "ok" }' f
+out: ok
+
+## awk-fpat
+family: awk
+title: FPAT field patterns (gawk only; silently ignored elsewhere)
+fails: macos gnu uutils busybox
+run: echo 'a,"b,c"' | awk 'BEGIN { FPAT = "([^,]+)|(\"[^\"]+\")" } { print $2 }'
+out: "b,c"
+
+## awk-regex-rs
+family: awk
+title: multi-character / regex RS
+run: printf 'a\n\nb\n' | awk 'BEGIN { RS = "\n\n+" } { n++ } END { print n }'
+out: 2
+
+## awk-inplace
+family: awk
+title: awk -i inplace (gawk only)
+fails: macos gnu uutils busybox
+setup: echo a > f
+run: awk -i inplace '{ print "b" }' f && cat f
+out: b
+
+## awk-nextfile
+family: awk
+title: nextfile
+setup: printf 'a\nb\n' > f
+run: awk '{ print; nextfile }' f f
+out: a\na
+
+# ─────────────────────────────── tar ───────────────────────────────
+
+## tar-wildcards
+family: tar
+title: tar --wildcards
+fails: macos busybox
+setup: mkdir d && touch d/a.txt d/b.md && tar -cf t.tar d
+run: tar -tf t.tar --wildcards 'd/*.txt'
+out: d/a.txt
+
+## tar-transform
+family: tar
+title: tar --transform (GNU name rewriting)
+fails: macos busybox
+setup: mkdir d && touch d/f
+run: tar -cf t.tar --transform 's/^d/e/' d && tar -tf t.tar | head -n 1
+out: e/
+
+## tar-s
+family: tar
+title: tar -s /old/new/ (bsdtar name rewriting)
+fails: gnu uutils busybox fedora
+setup: mkdir d && touch d/f
+run: tar -cf t.tar -s '/^d/e/' d && tar -tf t.tar | head -n 1
+out: e/
+
+## tar-owner
+family: tar
+title: tar --owner=0 --group=0
+fails: busybox
+setup: mkdir d && touch d/f
+run: tar -cf t.tar --owner=0 --group=0 d && echo ok
+out: ok
+
+## tar-sort
+family: tar
+title: tar --sort=name
+fails: macos busybox
+setup: mkdir d && touch d/f
+run: tar -cf t.tar --sort=name d && echo ok
+out: ok
+
+## tar-mtime
+family: tar
+title: tar --mtime=DATE
+fails: macos busybox
+setup: mkdir d && touch d/f
+run: tar -cf t.tar --mtime=2020-01-01 d && echo ok
+out: ok
+
+# ─────────────────────────────── getopt ────────────────────────────
+
+## getopt-long
+family: getopt
+title: getopt -o ... --long ... (util-linux enhanced getopt)
+fails: macos
+run: getopt -o ab: --long alpha,beta: -- -a --beta x | grep -q -- "--beta 'x'" && echo ok
+out: ok
+note: BSD getopt has no long options; it parses "-o" as the option string and prints something unrelated without failing.
+
+# ─────────────────────────── commands that may be missing ──────────
+
+## cmd-timeout
+family: avail
+title: timeout command
+fails: macos
+run: timeout 5 true && echo ok
+out: ok
+
+## cmd-tac
+family: avail
+title: tac command
+fails: macos
+run: printf '1\n2\n' | tac
+out: 2\n1
+
+## cmd-shuf
+family: avail
+title: shuf command
+fails: macos
+run: printf '1\n' | shuf
+out: 1
+
+## cmd-numfmt
+family: avail
+title: numfmt command
+fails: macos busybox
+run: numfmt --to=iec 2048
+out: 2.0K
+
+## cmd-nproc
+family: avail
+title: nproc command
+fails: macos
+run: nproc | grep -Eq '^[0-9]+$' && echo ok
+out: ok
+
+## cmd-stdbuf
+family: avail
+title: stdbuf command
+fails: busybox
+run: stdbuf -oL echo ok
+out: ok
+
+## cmd-sha256sum
+family: avail
+title: sha256sum command
+run: printf '' | sha256sum | cut -c1-8
+out: e3b0c442
+
+## cmd-sha1sum
+family: avail
+title: sha1sum command
+run: printf '' | sha1sum | cut -c1-8
+out: da39a3ee
+
+## cmd-sha512sum
+family: avail
+title: sha512sum command
+run: printf '' | sha512sum | cut -c1-8
+out: cf83e135
+
+## cmd-md5sum
+family: avail
+title: md5sum command
+run: printf '' | md5sum | cut -c1-8
+out: d41d8cd9
+
+## cmd-md5
+family: avail
+title: md5 command (macOS)
+fails: gnu uutils busybox fedora
+run: printf '' | md5 | cut -c1-8
+out: d41d8cd9
+
+## cmd-shasum
+family: avail
+title: shasum -a 256 (Perl script shipped with macOS)
+fails: busybox
+run: printf '' | shasum -a 256 | cut -c1-8
+out: e3b0c442
+
+## cmd-setsid
+family: avail
+title: setsid command
+fails: macos
+run: setsid true && echo ok
+out: ok
+
+## cmd-flock
+family: avail
+title: flock command
+fails: macos
+run: flock /dev/null true && echo ok
+out: ok
+
+## cmd-getent
+family: avail
+title: getent command
+fails: macos
+run: getent passwd root | cut -d: -f1
+out: root
+
+## cmd-free
+family: avail
+title: free command
+fails: macos
+run: command -v free >/dev/null && echo ok
+out: ok
+
+## cmd-pidof
+family: avail
+title: pidof command
+fails: macos
+run: command -v pidof >/dev/null && echo ok
+out: ok
+
+## cmd-ip
+family: avail
+title: ip command (iproute2)
+fails: macos
+run: command -v ip >/dev/null && echo ok
+out: ok
+
+## cmd-ss
+family: avail
+title: ss command
+fails: macos
+run: command -v ss >/dev/null && echo ok
+out: ok
+
+## cmd-xdg-open
+family: avail
+title: xdg-open command
+fails: macos
+run: command -v xdg-open >/dev/null && echo ok
+out: ok
+
+## cmd-watch
+family: avail
+title: watch command
+fails: macos
+run: command -v watch >/dev/null && echo ok
+out: ok
+
+## cmd-wget
+family: avail
+title: wget command
+fails: macos
+run: command -v wget >/dev/null && echo ok
+out: ok
+
+## cmd-ldd
+family: avail
+title: ldd command
+fails: macos
+run: command -v ldd >/dev/null && echo ok
+out: ok
+
+## cmd-pbcopy
+family: avail
+title: pbcopy / pbpaste (macOS clipboard)
+fails: gnu uutils busybox fedora
+run: command -v pbcopy >/dev/null && echo ok
+out: ok
+
+## cmd-open
+family: avail
+title: open (macOS: open a file or URL)
+fails: gnu uutils busybox fedora
+run: command -v open >/dev/null && echo ok
+out: ok
+
+## cmd-sw_vers
+family: avail
+title: sw_vers / defaults / launchctl / osascript (macOS system tools)
+fails: gnu uutils busybox fedora
+run: command -v sw_vers >/dev/null && echo ok
+out: ok
+
+## cmd-ditto
+family: avail
+title: ditto (macOS copy tool)
+fails: gnu uutils busybox fedora
+run: command -v ditto >/dev/null && echo ok
+out: ok
+
+## cmd-jot
+family: avail
+title: jot (BSD sequence generator)
+fails: gnu uutils busybox fedora
+run: jot 3 | paste -s -d, -
+out: 1,2,3
+
+## cmd-gsed
+family: avail
+title: gsed / gdate / gtimeout (Homebrew GNU names)
+fails: macos gnu uutils busybox fedora
+run: command -v gsed >/dev/null && echo ok
+out: ok
+note: Homebrew installs GNU tools with a g prefix on macOS. Linux has no gsed, gdate or gtimeout; the plain names are already GNU there.
+
+## cmd-gawk
+family: avail
+title: gawk command
+fails: macos gnu uutils busybox
+run: echo a | gawk '{ print }'
+out: a
+
+## cmd-bash
+family: avail
+title: bash is installed
+fails: busybox
+run: command -v bash >/dev/null && echo ok
+out: ok
+
+## cmd-python
+family: avail
+title: python (unversioned)
+fails: macos gnu uutils busybox
+run: command -v python >/dev/null && echo ok
+out: ok
+
+# ─────────────── /bin/sh features (Makefiles, npm scripts, Dockerfile RUN) ───
+
+## sh-echo-e
+family: sh
+title: echo -e in sh
+fails: macos gnu uutils
+run: echo -e 'a\tb'
+out: a\tb
+note: dash prints "-e" literally; macOS /bin/sh (bash in POSIX mode with xpg_echo) does too.
+
+## sh-echo-n
+family: sh
+title: echo -n in sh
+fails: macos
+run: echo -n hi; echo
+out: hi
+note: macOS /bin/sh prints "-n hi". Use printf '%s' instead.
+
+## sh-echo-backslash
+family: sh
+title: echo with backslash escapes in sh (no -e)
+fails: macos gnu uutils
+run: echo 'a\tb'
+out: a\\tb
+note: dash and macOS /bin/sh expand \t; bash, BusyBox ash and Fedora's sh print it literally. Use printf.
+
+## sh-source
+family: sh
+title: source FILE in sh
+fails: gnu uutils
+setup: echo 'X=1' > e
+run: source ./e; echo "$X"
+out: 1
+
+## sh-double-bracket
+family: sh
+title: [[ ... ]] in sh
+fails: gnu uutils
+run: [[ a == a ]] && echo ok
+out: ok
+
+## sh-test-double-equals
+family: sh
+title: [ a == b ] in sh
+fails: gnu uutils
+run: [ a == a ] && echo ok
+out: ok
+
+## sh-brace-expansion
+family: sh
+title: {1..3} brace expansion in sh
+fails: gnu uutils busybox
+run: echo {1..3}
+out: 1 2 3
+
+## sh-arrays
+family: sh
+title: arrays in sh
+fails: gnu uutils busybox
+run: a=(x y); echo "${a[1]}"
+out: y
+
+## sh-dollar-single-quote
+family: sh
+title: $'...' strings in sh
+fails: gnu uutils
+run: printf '%s' $'a\tb'
+out: a\tb
+
+## sh-herestring
+family: sh
+title: <<< here-strings in sh
+fails: gnu uutils
+run: cat <<< hi
+out: hi
+
+## sh-function-keyword
+family: sh
+title: function NAME { ... } in sh
+fails: gnu uutils
+run: function f { echo ok; }; f
+out: ok
+
+## sh-substring
+family: sh
+title: ${var:offset:length} in sh
+fails: gnu uutils
+run: x=abc; echo "${x:1:1}"
+out: b
+
+## sh-pattern-replace
+family: sh
+title: ${var//old/new} in sh
+fails: gnu uutils
+run: x=abc; echo "${x//b/X}"
+out: aXc
+
+## sh-amp-redirect
+family: sh
+title: &> FILE in sh
+fails: gnu uutils
+run: echo hi &> f; wait; test "$(cat f)" = hi && echo ok
+out: ok
+note: dash parses `cmd &> f` as `cmd &` followed by `> f`: the command runs in the background and f is truncated.
+
+## sh-pipefail
+family: sh
+title: set -o pipefail in sh
+fails: gnu uutils
+run: set -o pipefail && echo ok
+out: ok
+
+## sh-random
+family: sh
+title: $RANDOM in sh
+fails: gnu uutils
+run: test -n "$RANDOM" && echo ok
+out: ok
+
+## sh-read-p
+family: sh
+title: read -p PROMPT in sh
+fails: gnu uutils
+run: echo x | { read -p q v; echo "$v"; }
+out: x
+
+## sh-let
+family: sh
+title: let in sh
+fails: gnu uutils
+run: let x=1+1; echo "$x"
+out: 2
+
+## sh-arith-command
+family: sh
+title: (( ... )) arithmetic command in sh
+fails: gnu uutils
+run: (( x = 1 + 1 )); echo "$x"
+out: 2
+
+## sh-pushd
+family: sh
+title: pushd / popd in sh
+fails: gnu uutils busybox
+run: pushd . >/dev/null && popd >/dev/null && echo ok
+out: ok
+
+## sh-process-substitution
+family: sh
+title: <(...) process substitution in sh
+fails: macos gnu uutils busybox
+run: cat <(echo hi)
+out: hi
+
+## sh-declare
+family: sh
+title: declare in sh
+fails: gnu uutils busybox
+run: declare x=1; echo "$x"
+out: 1
+
+## sh-pipestatus
+family: sh
+title: ${PIPESTATUS[n]} in sh
+fails: gnu uutils busybox
+run: true | false; echo "${PIPESTATUS[1]}"
+out: 1
+
+## sh-shopt
+family: sh
+title: shopt in sh
+fails: gnu uutils busybox
+run: shopt -s nullglob && echo ok
+out: ok
+
+## sh-printf-v
+family: sh
+title: printf -v VAR in sh
+fails: gnu uutils busybox
+run: printf -v x '%s' hi; echo "$x"
+out: hi
+
+## sh-indirect
+family: sh
+title: ${!name} indirect expansion in sh
+fails: gnu uutils busybox
+run: y=1; x=y; echo "${!x}"
+out: 1
+
+## sh-trap-err
+family: sh
+title: trap ... ERR in sh
+fails: gnu uutils busybox
+run: trap 'true' ERR && echo ok
+out: ok
+
+## sh-plus-equals
+family: sh
+title: var+=value in sh
+fails: gnu uutils
+run: x=a; x+=b; echo "$x"
+out: ab
+
+## sh-local
+family: sh
+title: local in sh functions
+run: f() { local x=1; echo "$x"; }; f
+out: 1
+
+# ─────────────────── bash versions (macOS /bin/bash is 3.2) ─────────
+
+## bash-assoc-array
+family: bash
+title: declare -A (associative arrays, bash 4.0+)
+fails: macos
+requires: bash
+run: bash -c 'declare -A m; m[a]=1; m[b]=2; echo "${m[a]}${m[b]}"'
+out: 12
+note: On bash 3.2 `declare -A` fails, m becomes an indexed array, every key evaluates to index 0, and the script continues with wrong data.
+
+## bash-mapfile
+family: bash
+title: mapfile / readarray (bash 4.0+)
+fails: macos
+requires: bash
+setup: printf 'a\nb\n' > f
+run: bash -c 'mapfile -t arr < f; echo "${#arr[@]}"'
+out: 2
+
+## bash-case-modification
+family: bash
+title: ${var,,} / ${var^^} case modification (bash 4.0+)
+fails: macos
+requires: bash
+run: bash -c 'x=AbC; echo "${x,,}${x^^}"'
+out: abcABC
+
+## bash-amp-append
+family: bash
+title: &>> FILE (bash 4.0+)
+fails: macos
+requires: bash
+run: bash -c 'echo hi &>> f' && cat f
+out: hi
+
+## bash-pipe-amp
+family: bash
+title: |& pipe (bash 4.0+)
+fails: macos
+requires: bash
+run: bash -c 'echo hi |& cat'
+out: hi
+
+## bash-globstar
+family: bash
+title: shopt -s globstar (bash 4.0+)
+fails: macos
+requires: bash
+run: bash -c 'shopt -s globstar && echo ok'
+out: ok
+
+## bash-negative-index
+family: bash
+title: ${array[-1]} negative index (bash 4.3+)
+fails: macos
+requires: bash
+run: bash -c 'a=(1 2 3); echo "${a[-1]}"'
+out: 3
+
+## bash-test-v
+family: bash
+title: [[ -v name ]] (bash 4.2+)
+fails: macos
+requires: bash
+run: bash -c 'x=1; [[ -v x ]] && echo ok'
+out: ok
+
+## bash-nameref
+family: bash
+title: declare -n / local -n namerefs (bash 4.3+)
+fails: macos
+requires: bash
+run: bash -c 'x=1; declare -n r=x; echo "$r"'
+out: 1
+
+## bash-wait-n
+family: bash
+title: wait -n (bash 4.3+)
+fails: macos
+requires: bash
+run: bash -c 'sleep 0 & wait -n && echo ok'
+out: ok
+
+## bash-transform-Q
+family: bash
+title: ${var@Q} and other @ transformations (bash 4.4+)
+fails: macos
+requires: bash
+run: bash -c 'x="a b"; echo "${x@Q}"'
+out: 'a b'
+
+## bash-epochseconds
+family: bash
+title: $EPOCHSECONDS / $EPOCHREALTIME (bash 5.0+)
+fails: macos
+requires: bash
+run: bash -c 'test -n "$EPOCHSECONDS" && echo ok'
+out: ok
+
+## bash-srandom
+family: bash
+title: $SRANDOM (bash 5.1+)
+fails: macos
+requires: bash
+run: bash -c 'test -n "$SRANDOM" && echo ok'
+out: ok
+
+## bash-coproc
+family: bash
+title: coproc (bash 4.0+)
+fails: macos
+requires: bash
+run: bash -c 'coproc true && echo ok' 2>/dev/null
+out: ok
+
+## bash-printf-time
+family: bash
+title: printf '%(fmt)T' (bash 4.2+)
+fails: macos
+requires: bash
+run: bash -c 'printf "%(%Y)T" 0'
+out: 1970
+
+## bash-case-fallthrough
+family: bash
+title: ;& and ;;& in case (bash 4.0+)
+fails: macos
+requires: bash
+run: bash -c 'case a in a) echo 1 ;& b) echo 2 ;; esac'
+out: 1\n2
+
+## bash-inherit-errexit
+family: bash
+title: shopt -s inherit_errexit (bash 4.4+)
+fails: macos
+requires: bash
+run: bash -c 'shopt -s inherit_errexit && echo ok'
+out: ok
+
+## bash-lastpipe
+family: bash
+title: shopt -s lastpipe (bash 4.2+)
+fails: macos
+requires: bash
+run: bash -c 'shopt -s lastpipe && echo ok'
+out: ok
+
+## bash-nounset-empty-array
+family: bash
+title: "${arr[@]}" of an empty array under set -u (bash 4.4+)
+fails: macos
+requires: bash
+run: bash -c 'set -u; a=(); echo "x${a[@]}"'
+out: x
+note: bash before 4.4 treats an empty array as unset, so `set -u` scripts die with "unbound variable".
+
+## bash-readarray
+family: bash
+title: readarray (bash 4.0+)
+fails: macos
+requires: bash
+setup: printf 'a\nb\n' > f
+run: bash -c 'readarray -t arr < f; echo "${#arr[@]}"'
+out: 2

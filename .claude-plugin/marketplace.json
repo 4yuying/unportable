@@ -1,0 +1,11 @@
+{
+  "name": "unportable",
+  "owner": { "name": "4yuying" },
+  "plugins": [
+    {
+      "name": "unportable",
+      "source": "./",
+      "description": "Shell portability checks backed by a verified GNU/BSD/BusyBox/uutils matrix, with a Bash hook and a skill."
+    }
+  ]
+}
