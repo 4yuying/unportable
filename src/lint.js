@@ -1,6 +1,6 @@
 // `unportable check`: files → units → findings.
 import { discover, unitsForFile, displayPath } from './sources.js';
-import { analyzeSnippet } from './engine.js';
+import { analyzeSnippet, lineIndex } from './engine.js';
 import { getProbe } from './probes.js';
 import { support } from './matrix.js';
 import { profileLabel, PROFILE_IDS } from './profiles.js';
@@ -97,13 +97,6 @@ function fileFinding({ probe: id, index, length }, ctx) {
 }
 
 export async function checkCommand(command, { targets, shell = 'unknown', resolveHere, available } = {}) {
-  const lines = command.split('\n');
-  const starts = [0];
-  for (const l of lines) starts.push(starts[starts.length - 1] + l.length + 1);
-  const map = (i) => {
-    let ln = 0;
-    while (ln + 1 < starts.length - 1 && starts[ln + 1] <= i) ln++;
-    return { line: ln + 1, column: i - starts[ln] + 1 };
-  };
-  return analyzeSnippet(command, { shell, targets, file: '<command>', source: 'command', map, lineText: (n) => lines[n - 1] ?? '', resolveHere, available });
+  const lines = lineIndex(command);
+  return analyzeSnippet(command, { shell, targets, file: '<command>', source: 'command', map: lines.pos, lineText: lines.line, resolveHere, available });
 }

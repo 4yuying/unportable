@@ -21,37 +21,44 @@ const TARGETS = {
   antigravity: () => join(process.cwd(), '.agents', 'hooks.json'),
 };
 
+function addMatcherHook(groups, matcher, command, timeout) {
+  const installed = groups.some((group) => group?.matcher === matcher
+    && Array.isArray(group.hooks)
+    && group.hooks.some((hook) => hook?.type === 'command' && hook.command === command));
+  if (installed) return false;
+  groups.push({ matcher, hooks: [{ type: 'command', command, timeout }] });
+  return true;
+}
+
 export function mergeHook(agent, settings, command) {
   const s = structuredClone(settings || {});
-  const has = (arr) => JSON.stringify(arr || []).includes('unportable') && JSON.stringify(arr || []).includes(' hook ');
+  let changed;
   if (agent === 'claude') {
     s.hooks ||= {};
     s.hooks.PreToolUse ||= [];
-    if (has(s.hooks.PreToolUse)) return { settings: s, changed: false };
-    s.hooks.PreToolUse.push({ matcher: 'Bash', hooks: [{ type: 'command', command, timeout: 10 }] });
+    changed = addMatcherHook(s.hooks.PreToolUse, 'Bash', command, 10);
   } else if (agent === 'cursor') {
     s.version ||= 1;
     s.hooks ||= {};
     s.hooks.beforeShellExecution ||= [];
-    if (has(s.hooks.beforeShellExecution)) return { settings: s, changed: false };
-    s.hooks.beforeShellExecution.push({ command });
+    changed = !s.hooks.beforeShellExecution.some((hook) => hook?.command === command);
+    if (changed) s.hooks.beforeShellExecution.push({ command });
   } else if (agent === 'gemini') {
     s.hooks ||= {};
     s.hooks.BeforeTool ||= [];
-    if (has(s.hooks.BeforeTool)) return { settings: s, changed: false };
-    s.hooks.BeforeTool.push({ matcher: 'run_shell_command', hooks: [{ type: 'command', command, timeout: 10000 }] });
+    changed = addMatcherHook(s.hooks.BeforeTool, 'run_shell_command', command, 10000);
   } else if (agent === 'codex') {
     s.hooks ||= {};
     s.hooks.PreToolUse ||= [];
-    if (has(s.hooks.PreToolUse)) return { settings: s, changed: false };
-    s.hooks.PreToolUse.push({ matcher: '^Bash$', hooks: [{ type: 'command', command, timeout: 10 }] });
+    changed = addMatcherHook(s.hooks.PreToolUse, '^Bash$', command, 10);
   } else if (agent === 'antigravity') {
-    if (s.unportable?.PreToolUse) return { settings: s, changed: false };
-    s.unportable = { PreToolUse: [{ matcher: 'run_command|.*:run_command', hooks: [{ type: 'command', command, timeout: 10 }] }] };
+    s.unportable ||= {};
+    s.unportable.PreToolUse ||= [];
+    changed = addMatcherHook(s.unportable.PreToolUse, 'run_command|.*:run_command', command, 10);
   } else {
     throw new Error(`unknown agent "${agent}" (claude, codex, cursor, gemini, antigravity)`);
   }
-  return { settings: s, changed: true };
+  return { settings: s, changed };
 }
 
 export async function installHook(agent, { project = false, dryRun = false, yes = false } = {}) {

@@ -223,7 +223,7 @@ export async function main(argv) {
   if (opts.version) { process.stdout.write(`${VERSION}\n`); return 0; }
   if (opts.help) { process.stdout.write(HELP + '\n'); return 0; }
   const commands = { check: cmdCheck, cmd: cmdCommand, explain: cmdExplain, matrix: cmdMatrix, probe: cmdProbe, hook: cmdHook, help: () => { process.stdout.write(HELP + '\n'); return 0; } };
-  const name = commands[opts._[0]] ? opts._.shift() : 'check';
+  const name = Object.hasOwn(commands, opts._[0]) ? opts._.shift() : 'check';
   return commands[name](opts);
 }
 

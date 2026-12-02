@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 import { checkPaths } from '../src/lint.js';
 import { imageProfile, runnerProfiles, shebangShell } from '../src/sources.js';
 
@@ -85,6 +85,71 @@ test('GitHub Actions: matrix runners, containers, shells and expressions', async
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 
+test('GitHub Actions container jobs default to sh and respect shell overrides', async () => {
+  const wf = [
+    'jobs:',
+    '  host:',
+    '    runs-on: ubuntu-24.04',
+    '    steps:',
+    '      - run: source /etc/profile',
+    '  container:',
+    '    runs-on: ubuntu-24.04',
+    '    container: debian:bookworm',
+    '    steps:',
+    '      - run: source /etc/profile',
+    '      - shell: bash',
+    '        run: source /etc/profile',
+    '  custom:',
+    '    runs-on: ubuntu-24.04',
+    '    container: ghcr.io/example/custom-image',
+    '    steps:',
+    '      - run: source /etc/profile',
+    '  default_bash:',
+    '    runs-on: ubuntu-24.04',
+    '    container: debian:bookworm',
+    '    defaults:',
+    '      run:',
+    '        shell: bash',
+    '    steps:',
+    '      - run: source /etc/profile',
+  ].join('\n');
+  const dir = project({ '.github/workflows/ci.yml': wf });
+  try {
+    const r = await checkPaths([dir], { targets: TARGETS });
+    assert.deepEqual(summary(r), ['ci.yml:10:14:sh-source', 'ci.yml:17:14:sh-source']);
+    assert.deepEqual(r.findings.map((f) => f.shell), ['sh', 'sh']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('GitHub Actions block scalars report physical lines and columns', async () => {
+  const wf = [
+    'jobs:',
+    '  mac:',
+    '    runs-on: macos-15',
+    '    steps:',
+    '      - run: >-',
+    '          echo start &&',
+    '          sed -i s/a/b/ f &&',
+    '          sed -i s/a/b/ f',
+    '      - run: >2-',
+    '            echo start &&',
+    '          sed -i s/a/b/ f',
+    '      - run: |-',
+    '          echo start',
+    '',
+    '            sed -i s/a/b/ f',
+  ].join('\r\n');
+  const dir = project({ '.github/workflows/ci.yml': wf });
+  try {
+    const r = await checkPaths([dir], { targets: TARGETS });
+    assert.deepEqual(summary(r), [
+      'ci.yml:7:15:sed-i-nosuffix', 'ci.yml:8:15:sed-i-nosuffix',
+      'ci.yml:11:15:sed-i-nosuffix', 'ci.yml:15:17:sed-i-nosuffix',
+    ]);
+    assert.deepEqual(r.findings.map((f) => f.endColumn), [17, 17, 17, 19]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
 test('Dockerfile stages use their base image', async () => {
   const df = [
     'FROM alpine:3.22 AS a',
@@ -150,5 +215,19 @@ test('explicit non-shell files are not linted as shell', async () => {
   try {
     const r = await checkPaths([join(dir, 'README.md'), join(dir, 'tool.py'), join(dir, 'run')], { targets: TARGETS });
     assert.deepEqual(r.findings.map((f) => `${f.file.split('/').pop()}:${f.rule}`), ['run:sed-i-nosuffix']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('overlapping and repeated paths scan each file once', async () => {
+  const dir = project({ 'scripts/setup.sh': 'sed -i s/a/b/ f\n' });
+  const file = join(dir, 'scripts', 'setup.sh');
+  const alias = relative(process.cwd(), file);
+  try {
+    for (const paths of [[dir, `${dir}/.`, join(dir, 'scripts'), alias], [file, alias, dir]]) {
+      const r = await checkPaths(paths, { targets: TARGETS, cwd: dir });
+      assert.deepEqual(r.scanned, [{ file: join('scripts', 'setup.sh'), kind: 'script', snippets: 1 }]);
+      assert.equal(r.findings.length, 1);
+      assert.equal(r.findings[0].rule, 'sed-i-nosuffix');
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

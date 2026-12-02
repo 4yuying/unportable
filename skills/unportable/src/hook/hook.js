@@ -2,11 +2,18 @@
 // it, with the portable rewrite, when it will fail or misbehave on THIS
 // machine. Fail-open: any internal problem lets the command through.
 import { checkCommand } from '../lint.js';
+import { MATCHERS, AVAILABILITY } from '../rules.js';
+import { SHELLS } from '../shell.js';
 import { detectHere } from './detect.js';
 import { profileLabel } from '../profiles.js';
 
-// Cheap pre-filter so most commands never load the parser.
-const INTERESTING = /\b(sed|grep|egrep|fgrep|find|xargs|date|stat|readlink|realpath|base64|mktemp|sort|head|tail|ls|cp|mv|ln|install|chmod|chown|touch|wc|cut|split|awk|gawk|tar|getopt|timeout|tac|shuf|numfmt|nproc|stdbuf|sha\d*sum|md5sum|md5|shasum|setsid|flock|getent|free|pidof|ip|ss|xdg-open|watch|wget|ldd|pbcopy|pbpaste|open|ditto|jot|python|bash|sh|rm|mkdir|cat|echo|source|sw_vers|defaults|launchctl|osascript|g(?:sed|date|timeout|readlink|stat|find|xargs|sort|head|tail|cp|mv|ln|ls|mktemp|base64|realpath|nproc|shuf|tac|numfmt|du|touch|cut|wc|split|grep|tar|stdbuf|sha256sum|md5sum))\b/;
+// Quoting and escaping can assemble a command name from multiple parts.
+// Give those commands to the parser even if no literal name matches.
+const COMMAND_NAMES = new Set([...Object.keys(MATCHERS), ...Object.keys(AVAILABILITY), ...Object.keys(SHELLS), 'eval']);
+
+function needsCheck(command) {
+  return /['"\\]/.test(command) || (command.match(/[\w-]+/g) || []).some((word) => COMMAND_NAMES.has(word));
+}
 
 function readStdin() {
   return new Promise((resolve) => {
@@ -67,7 +74,7 @@ export async function runHook(agent, opts = {}) {
     let data = {};
     try { data = JSON.parse(raw || '{}'); } catch { return 0; }
     const command = extractCommand(data);
-    if (!command || !INTERESTING.test(command)) return 0;
+    if (!command || !needsCheck(command)) return 0;
     const { findings, here } = await evaluateCommand(command);
     if (!findings.length) return 0;
     const reason = formatReason(findings, here);

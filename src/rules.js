@@ -2,6 +2,7 @@
 // FAILS on one of the selected targets, so the matrix (not this file) decides
 // whether something is a problem. Rule ids are probe ids.
 import { scanSed } from './sedscript.js';
+import { makeView } from './options.js';
 
 const LINUX = ['gnu', 'uutils', 'busybox', 'fedora', 'gitbash'];
 
@@ -261,6 +262,7 @@ export const META = {
 // Linux-only tools are checked against hosts whose PATH is the real stock one.
 const MAC = ['macos', 'gitbash'];
 export const AVAILABILITY = {
+  __proto__: null,
   timeout: { probe: 'cmd-timeout', appliesTo: MAC },
   tac: { probe: 'cmd-tac', appliesTo: MAC },
   shuf: { probe: 'cmd-shuf', appliesTo: MAC },
@@ -587,6 +589,7 @@ function matchTar(cmd, v) {
 }
 
 export const MATCHERS = {
+  __proto__: null,
   sed: [matchSed],
   grep: [matchGrep],
   egrep: [matchGrep],
@@ -669,7 +672,11 @@ export const MATCHERS = {
 
 export function matchCommand(cmd, view) {
   const out = [];
-  for (const m of MATCHERS[cmd.name] || []) out.push(...m(cmd, view));
+  const matchers = MATCHERS[cmd.name];
+  if (matchers) {
+    view ??= makeView(cmd);
+    for (const m of matchers) out.push(...m(cmd, view));
+  }
   const avail = AVAILABILITY[cmd.name];
   if (avail) out.push(hit(avail.probe, cmd.nameNode));
   return out;

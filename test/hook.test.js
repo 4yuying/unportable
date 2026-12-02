@@ -35,6 +35,24 @@ test('hook logic: availability comes from PATH, not from containers', async () =
   assert.deepEqual(r.findings.map((f) => f.rule), ['cmd-nproc']);
 });
 
+test('hook checks an explicit executable path directly', async () => {
+  const here = { ...MAC, available: (c) => c === '/opt/bin/nproc' || c === 'bash' };
+  assert.deepEqual((await evaluateCommand('/opt/bin/nproc', { here })).findings, []);
+  const [{ rule, broken }] = (await evaluateCommand('/missing/bash -c true', { here })).findings;
+  assert.equal(rule, 'cmd-bash');
+  assert.equal(broken[0].err, '/missing/bash: command not found');
+});
+
+test('hook checks unavailable utilities with plain, quoted, and escaped names', () => {
+  for (const command of ['plutil -help', "plu'til' -help", 'plu\\til -help']) {
+    const r = runHook('codex', { tool_input: { command } }, { PATH: '' });
+    assert.equal(r.status, 0);
+    const { hookSpecificOutput } = JSON.parse(r.stdout);
+    assert.equal(hookSpecificOutput.permissionDecision, 'deny');
+    assert.match(hookSpecificOutput.permissionDecisionReason, /plutil: command not found/);
+  }
+});
+
 test('claude hook prints a deny decision Claude Code understands (or stays silent)', () => {
   const quiet = runHook('claude', { tool_name: 'Bash', tool_input: { command: 'git status' } });
   assert.equal(quiet.status, 0);
@@ -71,6 +89,25 @@ test('installer merges into existing settings and is idempotent', () => {
   assert.deepEqual(cursor, { version: 1, hooks: { beforeShellExecution: [{ command: 'node u hook cursor' }] } });
   const gemini = mergeHook('gemini', {}, 'node u hook gemini').settings;
   assert.equal(gemini.hooks.BeforeTool[0].matcher, 'run_shell_command');
+});
+
+test('installer distinguishes shell hooks from unrelated settings and matchers', () => {
+  const command = 'node "/x/bin/unportable.js" hook codex';
+  const existing = { hooks: { PreToolUse: [
+    { matcher: 'Write', hooks: [{ type: 'command', command }] },
+    { matcher: '^Bash$', hooks: [{ type: 'command', command: 'node /tools/unportable-label hook report' }] },
+  ] } };
+  const { settings, changed } = mergeHook('codex', existing, command);
+  assert.equal(changed, true);
+  assert.deepEqual(settings.hooks.PreToolUse.slice(0, 2), existing.hooks.PreToolUse);
+  assert.equal(settings.hooks.PreToolUse[2].hooks[0].command, command);
+  assert.equal(mergeHook('codex', settings, command).changed, false);
+
+  const otherEvent = [{ matcher: 'run_command', hooks: [{ type: 'command', command: 'log-result' }] }];
+  const antigravity = mergeHook('antigravity', { unportable: { PreToolUse: [], PostToolUse: otherEvent } }, 'node u hook antigravity');
+  assert.equal(antigravity.changed, true);
+  assert.equal(antigravity.settings.unportable.PreToolUse.length, 1);
+  assert.deepEqual(antigravity.settings.unportable.PostToolUse, otherEvent);
 });
 
 test('unknown hook agent warns and never blocks', () => {
