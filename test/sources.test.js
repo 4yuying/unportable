@@ -144,3 +144,11 @@ test('Windows runners: bash steps are Git Bash, default steps are PowerShell', a
     assert.deepEqual(r.findings.map((f) => `${f.line}:${f.rule}:${f.broken.map((b) => b.target)}`), ['8:sed-i-empty-separate:gitbash']);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('explicit non-shell files are not linted as shell', async () => {
+  const dir = project({ 'README.md': 'sed -i s/a/b/ f\n', 'tool.py': '#!/usr/bin/env python3\nsed = 1\n', 'run': 'sed -i s/a/b/ f\n' });
+  try {
+    const r = await checkPaths([join(dir, 'README.md'), join(dir, 'tool.py'), join(dir, 'run')], { targets: TARGETS });
+    assert.deepEqual(r.findings.map((f) => `${f.file.split('/').pop()}:${f.rule}`), ['run:sed-i-nosuffix']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

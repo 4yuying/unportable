@@ -9,13 +9,13 @@ import { META } from './rules.js';
 const ORDER = { error: 0, warning: 1, info: 2 };
 
 export async function checkPaths(paths, { targets, infer = true, minSeverity = 'warning', cwd = process.cwd() } = {}) {
-  const files = discover(paths);
+  const files = await discover(paths);
   const findings = [];
   const scanned = [];
   for (const f of files) {
     if (!f.kind) continue;
     let units;
-    try { units = unitsForFile(f.path, f.kind); } catch (e) { scanned.push({ file: displayPath(f.path, cwd), kind: f.kind, error: e.message }); continue; }
+    try { units = await unitsForFile(f.path, f.kind); } catch (e) { scanned.push({ file: displayPath(f.path, cwd), kind: f.kind, error: e.message }); continue; }
     scanned.push({ file: displayPath(f.path, cwd), kind: f.kind, snippets: units.length });
     if (units[0] && fileDisabled(units[0].lineText)) continue;
     const fromPath = infer ? pathPlatform(f.path, cwd) : null;

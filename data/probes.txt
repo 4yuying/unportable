@@ -1182,7 +1182,7 @@ out: ok
 
 ## awk-gensub
 family: awk
-title: gensub() (gawk only)
+title: gensub() (gawk and BusyBox awk only)
 fails: macos gnu uutils
 run: echo ab | awk '{ print gensub(/a/, "X", "g") }'
 out: Xb
@@ -1217,7 +1217,7 @@ out: 12
 
 ## awk-ignorecase
 family: awk
-title: IGNORECASE = 1 (gawk only; silently ignored elsewhere)
+title: IGNORECASE = 1 (gawk and BusyBox; silently ignored elsewhere)
 fails: macos gnu uutils
 run: echo ABC | awk 'BEGIN { IGNORECASE = 1 } /abc/ { print "ok" }'
 out: ok
