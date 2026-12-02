@@ -2,7 +2,7 @@
 
 <p align="center">
   <strong>Catch shell commands that only work on your machine.</strong><br>
-  A checked compatibility matrix for GNU, macOS/BSD, BusyBox and Ubuntu's new Rust coreutils, plus a linter and a hook for coding agents.
+  A checked compatibility matrix for macOS/BSD, GNU Linux, Ubuntu's new Rust coreutils, Alpine/BusyBox and Windows (Git Bash), plus a linter and a hook for coding agents.
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
 
 [ShellCheck](https://github.com/koalaman/shellcheck) checks the shell *language*. unportable checks the *tools*: the flags of `sed`, `grep`, `find`, `date`, `stat`, `xargs`, `awk`, `tar` and the rest, across the platforms your code really runs on. It also covers the places ShellCheck does not look: Makefile recipes, `package.json` scripts, GitHub Actions `run:` steps and Dockerfile `RUN` lines.
 
-Nothing in the rules is from memory. Every construct is a **probe**, a tiny shell test that runs on real macOS, Debian/Ubuntu, Ubuntu 26.04, Alpine and Fedora systems. Its exit code, stdout and stderr are stored as evidence. Every suggested fix is a probe too, and it has to pass everywhere.
+Nothing in the rules is from memory. Every construct is a **probe**, a tiny shell test that runs on real macOS, Debian/Ubuntu, Ubuntu 26.04, Alpine, Fedora and Windows (Git Bash) systems. Its exit code, stdout and stderr are stored as evidence. Every suggested fix is a probe too, and it has to pass everywhere.
 
 ## What it finds
 
@@ -128,6 +128,7 @@ Common options:
 ```bash
 unportable .                                   # scripts, Makefiles, package.json, workflows, Dockerfiles
 unportable . --targets +alpine                 # add Alpine to the default platforms
+unportable . --targets +windows                # add Windows (Git Bash)
 unportable . --targets all --severity info     # everything, including notes
 unportable cmd -- 'sed -i "s/a/b/" f'          # one command
 unportable cmd --here -- 'date -d yesterday'   # against the tools installed on this machine
@@ -208,8 +209,9 @@ Results marked *documented* are expectations that have not yet been run on that 
 
 - **Static analysis.** Arguments built at runtime (`sed $flags`) are not judged. Platform branches are recognised when they test `uname`, `$OSTYPE`, `--version` or `command -v`. Other guards (for example a variable set earlier from `uname`) are not, so use `# unportable: ignore` there.
 - **One macOS version.** The macOS profile is macOS 26. Older releases lack more (for example, `sha256sum` and the newer `sed` escapes), so this profile is lenient for them.
-- **Verified on:** macOS 26.7, Ubuntu 24.04.5, Ubuntu 26.04.1, Alpine 3.24, Fedora 45 (December 2026). CI re-verifies monthly.
-- **Not covered:** PowerShell/cmd on Windows, and packages missing from minimal containers (for example `curl` in `alpine`).
+- **Verified on:** macOS 26.7, Ubuntu 24.04.5, Ubuntu 26.04.1, Alpine 3.24, Fedora 45 and Windows Server 2025 with Git for Windows (December 2026). CI re-verifies monthly.
+- **Windows** means Git Bash. GitHub Actions `run:` steps on Windows are checked only with `shell: bash`, and PowerShell/cmd are not covered yet. On NTFS, `chmod`, `find -perm` and `ln -s` behave differently, and the matrix shows where.
+- **Not covered:** PowerShell/cmd, and packages missing from minimal containers (for example `curl` in `alpine`).
 
 ## License
 
