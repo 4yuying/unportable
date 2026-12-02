@@ -1,7 +1,6 @@
 // Analyzes shell snippets for a set of target profiles and produces findings
 // backed by the compatibility matrix.
 import { getParser, extract } from './shell.js';
-import { makeView } from './options.js';
 import { matchCommand, META, appliesTo } from './rules.js';
 import { getProbe } from './probes.js';
 import { support } from './matrix.js';
@@ -21,11 +20,11 @@ function featureApplies(probe, shell) {
 
 // Support of one probe on one target. `target` is a profile id, or the
 // special 'here' resolved through ctx.resolveHere(family).
-function cell(probe, target, ctx, cmdName) {
-  // On a real machine, "is this command installed?" is answered by PATH.
-  if (target === 'here' && probe.family === 'avail' && ctx.available && cmdName) {
-    const present = ctx.available(probe.id === 'cmd-bash' ? 'bash' : cmdName);
-    return { ok: present, verified: true, profile: 'here', err: present ? undefined : `${cmdName}: command not found` };
+function cell(probe, target, ctx, command) {
+  // Check an explicit path directly and search PATH for a bare command name.
+  if (target === 'here' && probe.family === 'avail' && ctx.available && command) {
+    const present = ctx.available(command);
+    return { ok: present, verified: true, profile: 'here', err: present ? undefined : `${command}: command not found` };
   }
   const profile = target === 'here' ? ctx.resolveHere(probe.family) : target;
   if (!profile) return { ok: null, verified: false };
@@ -71,7 +70,7 @@ export async function analyzeSnippet(src, ctx) {
     }
     const raw = [];
     for (const cmd of commands) {
-      for (const m of matchCommand(cmd, makeView(cmd))) raw.push({ ...m, cmdName: cmd.name, via: cmd.via, guard: cmd.guard });
+      for (const m of matchCommand(cmd)) raw.push({ ...m, cmdName: cmd.name, command: cmd.raw, via: cmd.via, guard: cmd.guard });
     }
     for (const f of features) {
       const probe = getProbe(f.feature);
@@ -111,12 +110,12 @@ function evaluate(r, ctx) {
   const limit = appliesTo(r.probe, r.cmdName);
   const g = mergeGuard(ctx.guard, r.guard);
   // `if command -v X ...; then X ...` — availability is already handled.
-  if (g?.has?.size && probe.family === 'avail' && r.cmdName && g.has.has(r.cmdName)) return null;
+  if (g?.has?.size && probe.family === 'avail' && g.has.has(r.command)) return null;
   let targets = ctx.targets.filter((t) => t === 'here' || !limit || limit.includes(t));
   // Only judge the platforms that can reach this code (uname / --version guards).
   if (g?.profiles) targets = targets.filter((t) => g.profiles.has(t === 'here' ? (ctx.resolveHere?.('avail') ?? t) : t));
   if (!targets.length) return null;
-  const cells = targets.map((t) => ({ target: t, ...cell(probe, t, ctx, r.cmdName) }));
+  const cells = targets.map((t) => ({ target: t, ...cell(probe, t, ctx, r.command) }));
   const broken = cells.filter((c) => c.ok === false);
   if (!broken.length) return null;
   const works = cells.filter((c) => c.ok === true);

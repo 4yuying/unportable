@@ -3,7 +3,7 @@
 // file. Supported: shell scripts, Makefiles, package.json scripts, GitHub
 // Actions workflows and composite actions, Dockerfiles.
 import { readFileSync, statSync, readdirSync, openSync, readSync, closeSync } from 'node:fs';
-import { join, basename, relative, sep } from 'node:path';
+import { join, basename, relative, resolve, sep } from 'node:path';
 import { execFile } from 'node:child_process';
 // The YAML parser is ~100 ms to load, so it is imported only for workflow files.
 let YAML = null;
@@ -75,24 +75,35 @@ const MAYBE = /(^|[\\/])(GNUmakefile|makefile|Makefile|package\.json|action\.ya?
 
 export async function discover(paths) {
   const files = [];
-  const seen = new Set();
+  const seenFiles = new Set();
+  const seenDirectories = new Set();
   for (const p of paths) {
+    const key = resolve(p);
+    if (seenFiles.has(key) || seenDirectories.has(key)) continue;
     let st;
     try { st = statSync(p); } catch { throw new Error(`no such file or directory: ${p}`); }
     if (st.isFile()) {
       const kind = classify(p) || guessExplicit(p);
-      if (kind) files.push({ path: p, kind });
+      if (kind) {
+        seenFiles.add(key);
+        files.push({ path: p, kind });
+      }
       continue;
     }
+    seenDirectories.add(key);
     const list = (await gitFiles(p)) || (() => { const o = []; walk(p, o); return o; })();
     for (const f of list) {
-      if (seen.has(f) || !MAYBE.test(f)) continue;
-      seen.add(f);
+      if (!MAYBE.test(f)) continue;
+      const fileKey = resolve(f);
+      if (seenFiles.has(fileKey)) continue;
       const kind = classify(f);
       if (!kind) continue;
       let s;
       try { s = statSync(f); } catch { continue; }
-      if (s.isFile() && s.size <= 2_000_000) files.push({ path: f, kind });
+      if (s.isFile() && s.size <= 2_000_000) {
+        seenFiles.add(fileKey);
+        files.push({ path: f, kind });
+      }
     }
   }
   return files;
@@ -508,32 +519,47 @@ export function runnerProfiles(label) {
 }
 
 function scalarMapper(node, text) {
-  const [start] = node.range;
+  const [start, end] = node.range;
   const type = node.type;
   if (type === 'BLOCK_LITERAL' || type === 'BLOCK_FOLDED') {
-    const header = text.slice(start, text.indexOf('\n', start) === -1 ? text.length : text.indexOf('\n', start));
-    let p = text.indexOf('\n', start) + 1;
-    let indent = 0;
-    const explicit = /[1-9]/.exec(header);
-    // find indentation of the first non-empty content line
-    let q = p;
-    while (q < text.length) {
-      const e = text.indexOf('\n', q);
-      const l = text.slice(q, e < 0 ? text.length : e);
-      if (l.trim()) { indent = l.length - l.trimStart().length; break; }
-      q = e < 0 ? text.length : e + 1;
-    }
-    if (explicit) indent = Math.min(indent, Number(explicit[0]) + indent);
-    const map = [];
     const value = String(node.value);
-    for (const vline of value.split('\n')) {
-      const e = text.indexOf('\n', p);
-      const srcEnd = e < 0 ? text.length : e;
-      for (let k = 0; k < vline.length; k++) map.push(Math.min(p + indent + k, srcEnd));
-      map.push(srcEnd);
-      p = srcEnd + 1;
+    const firstContent = value.search(/[^ \n]/);
+    const headerEnd = text.indexOf('\n', start);
+    if (firstContent === -1 || headerEnd === -1 || headerEnd >= end) return () => start;
+    let source = headerEnd + 1;
+    const lines = text.slice(source, end).split('\n');
+    const firstLine = lines.find((line) => /[^ \r]/.test(line));
+    if (!firstLine) return () => start;
+    const preservedIndent = firstContent - (value.lastIndexOf('\n', firstContent) + 1);
+    const indent = firstLine.search(/[^ ]/) - preservedIndent;
+
+    // Folding changes the separators between lines. The content of each
+    // physical line still appears in order, with its indentation removed.
+    const spans = [];
+    let next = 0;
+    for (const line of lines) {
+      const content = line.slice(indent).replace(/\r$/, '');
+      if (/[^ ]/.test(content)) {
+        const offset = value.indexOf(content, next);
+        if (offset !== -1) {
+          spans.push({ offset, source: source + indent, length: content.length });
+          next = offset + content.length;
+        }
+      }
+      source += line.length + 1;
     }
-    return (k) => map[Math.min(k, map.length - 1)] ?? start;
+    return (k) => {
+      let lo = -1;
+      let hi = spans.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (spans[mid].offset <= k) lo = mid;
+        else hi = mid - 1;
+      }
+      if (lo === -1) return headerEnd + 1;
+      const span = spans[lo];
+      return span.source + Math.min(k - span.offset, span.length);
+    };
   }
   const shift = type === 'QUOTE_DOUBLE' || type === 'QUOTE_SINGLE' ? 1 : 0;
   return (k) => start + shift + k;
@@ -627,7 +653,7 @@ function workflowUnits(file, text, kind) {
     const cprof = image ? imageProfile(image) : null;
     if (cprof && cprof !== 'none') targets = [cprof];
     const jobShell = shellOf(js(get(get(get(job, 'defaults'), 'run'), 'shell'))) || wfShell;
-    const defaultShell = jobShell || (cprof === 'busybox' ? 'sh' : 'bash');
+    const defaultShell = jobShell || (container ? 'sh' : 'bash');
     stepUnits(get(job, 'steps'), { targets, defaultShell, jobLabel: `job "${jobId}"`, explicitBash: jobShell === 'bash' });
   }
   return units;

@@ -2,12 +2,12 @@
 // (with static argument values where they are knowable) and every syntax
 // feature that only some shells understand.
 import { fileURLToPath } from 'node:url';
-import { Parser, Language } from '../vendor/web-tree-sitter/tree-sitter.js';
 
 let parserPromise = null;
 
 export function getParser() {
   parserPromise ||= (async () => {
+    const { Parser, Language } = await import('../vendor/web-tree-sitter/tree-sitter.js');
     await Parser.init();
     const lang = await Language.load(fileURLToPath(new URL('../vendor/tree-sitter-bash/tree-sitter-bash.wasm', import.meta.url)));
     const parser = new Parser();
@@ -82,7 +82,7 @@ export function staticValue(node) {
 // ───────────────────────────── extraction ────────────────────────────────
 
 const WRAPPERS = new Set(['sudo', 'doas', 'env', 'command', 'builtin', 'exec', 'nohup', 'nice', 'time', 'timeout', 'stdbuf', 'caffeinate', 'chronic', 'unbuffer']);
-const SHELLS = { sh: 'sh', dash: 'sh', ash: 'sh', bash: 'bash', zsh: 'zsh', ksh: 'unknown', mksh: 'unknown' };
+export const SHELLS = { __proto__: null, sh: 'sh', dash: 'sh', ash: 'sh', bash: 'bash', zsh: 'zsh', ksh: 'unknown', mksh: 'unknown' };
 
 function argRecord(node, index) {
   return { node, index, text: node.text, value: staticValue(node) };
@@ -493,10 +493,11 @@ export function extract(root) {
   }
 
   function visit(node) {
-    if (node.type === 'if_statement') { visitIf(node); return; }
-    if (node.type === 'list') { visitList(node); return; }
-    if (node.type === 'case_statement' && visitCase(node)) return;
-    switch (node.type) {
+    const type = node.type;
+    if (type === 'if_statement') { visitIf(node); return; }
+    if (type === 'list') { visitList(node); return; }
+    if (type === 'case_statement' && visitCase(node)) return;
+    switch (type) {
       case 'command': {
         const nm = commandName(node);
         if (nm) {
@@ -573,8 +574,8 @@ export function extract(root) {
       }
       case 'simple_expansion':
       case 'variable_name': {
-        if (node.type === 'variable_name' && node.parent?.type !== 'simple_expansion' && node.parent?.type !== 'expansion') break;
-        const v = node.type === 'simple_expansion' ? node.namedChild(0)?.text : node.text;
+        if (type === 'variable_name' && node.parent?.type !== 'simple_expansion' && node.parent?.type !== 'expansion') break;
+        const v = type === 'simple_expansion' ? node.namedChild(0)?.text : node.text;
         if (v === 'RANDOM') feat('sh-random', node);
         if (v === 'EPOCHSECONDS' || v === 'EPOCHREALTIME') feat('bash-epochseconds', node);
         if (v === 'SRANDOM') feat('bash-srandom', node);

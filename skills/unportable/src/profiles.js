@@ -50,6 +50,7 @@ export const IMPLEMENTATIONS = {
 
 // --targets aliases
 const ALIASES = {
+  __proto__: null,
   all: PROFILE_IDS,
   linux: ['gnu', 'uutils'],
   mac: ['macos'],

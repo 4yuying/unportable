@@ -134,6 +134,12 @@ test('availability checks only where they matter', async () => {
   assert.deepEqual(await rules('pbcopy < f', { targets: ['macos'] }), []);
 });
 
+test('unrecognized command names that match Object properties do not abort linting', async () => {
+  const script = "constructor -c 'sed -i s/a/b/ f'\ntoString --help\n__proto__ status\nsed -i s/a/b/ f";
+  const findings = await checkCommand(script, { targets: ['macos'] });
+  assert.deepEqual(findings.map(({ rule, line }) => [rule, line]), [['sed-i-nosuffix', 4]]);
+});
+
 test('findings carry positions and evidence', async () => {
   const [f] = await checkCommand("echo hi && sed -i 's/a/b/' f", { targets: ['macos', 'gnu'] });
   assert.equal(f.rule, 'sed-i-nosuffix');
@@ -143,6 +149,17 @@ test('findings carry positions and evidence', async () => {
   assert.equal(f.broken[0].verified, true);
   assert.deepEqual(f.works, ['gnu']);
   assert.ok(f.fix.includes('-i.bak'));
+});
+
+test('multiline commands preserve the original finding ranges and line text', async () => {
+  const script = "echo ok\r\n\n  sed -i 's/a/b/' f\n\tgrep -P pattern f\n";
+  const findings = await checkCommand(script, { targets: ['macos'] });
+  assert.deepEqual(findings.map(({ line, column, endLine, endColumn, snippet }) => (
+    [line, column, endLine, endColumn, snippet]
+  )), [
+    [3, 7, 3, 9, "  sed -i 's/a/b/' f"],
+    [4, 7, 4, 9, '\tgrep -P pattern f'],
+  ]);
 });
 
 test('sed scanner reads scripts like sed does', () => {
