@@ -21,7 +21,9 @@ function readStdin() {
 
 export function extractCommand(data) {
   const ti = data.tool_input || data.toolInput || data.input || {};
-  const cmd = ti.command ?? ti.cmd ?? data.command;
+  // Antigravity sends {"toolCall": {"name": "run_command", "args": {"CommandLine": "..."}}}
+  const ag = data.toolCall?.args || {};
+  const cmd = ti.command ?? ti.cmd ?? ag.CommandLine ?? ag.command ?? data.CommandLine ?? data.command;
   return typeof cmd === 'string' ? cmd : null;
 }
 
@@ -52,12 +54,12 @@ export async function evaluateCommand(command, { here = detectHere() } = {}) {
   return { findings: findings.filter((f) => f.severity !== 'info'), here };
 }
 
-const AGENTS = new Set(['claude', 'cursor', 'gemini', 'generic']);
+const AGENTS = new Set(['claude', 'codex', 'cursor', 'gemini', 'antigravity', 'generic']);
 
 export async function runHook(agent, opts = {}) {
   // A misconfigured hook must never block the agent: warn and let commands run.
   if (!AGENTS.has(agent)) {
-    process.stderr.write(`unportable: unknown hook agent "${agent}" (claude, cursor, gemini, generic); allowing the command\n`);
+    process.stderr.write(`unportable: unknown hook agent "${agent}" (claude, codex, cursor, gemini, antigravity, generic); allowing the command\n`);
     return 0;
   }
   try {
@@ -70,7 +72,8 @@ export async function runHook(agent, opts = {}) {
     if (!findings.length) return 0;
     const reason = formatReason(findings, here);
     const mode = opts.mode || process.env.UNPORTABLE_HOOK_MODE || 'deny';
-    if (agent === 'claude') {
+    // Codex uses the same PreToolUse contract as Claude Code.
+    if (agent === 'claude' || agent === 'codex') {
       const out = mode === 'warn'
         ? { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow', permissionDecisionReason: 'unportable: allowed with a warning', additionalContext: reason } }
         : { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: mode === 'ask' ? 'ask' : 'deny', permissionDecisionReason: reason } };
@@ -82,6 +85,11 @@ export async function runHook(agent, opts = {}) {
       // because published examples disagree.
       process.stdout.write(JSON.stringify({ permission: 'deny', agent_message: reason, agentMessage: reason, user_message: 'unportable blocked a command that would fail on this machine', userMessage: 'unportable blocked a command that would fail on this machine' }) + '\n');
       return 2;
+    }
+    if (agent === 'antigravity') {
+      // allow_tool is kept for older Antigravity hook contracts.
+      process.stdout.write(JSON.stringify({ decision: 'deny', reason, allow_tool: false }) + '\n');
+      return 0;
     }
     if (agent === 'gemini') {
       process.stdout.write(JSON.stringify({ decision: 'deny', reason }) + '\n');

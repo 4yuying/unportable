@@ -17,8 +17,8 @@ Usage
   unportable explain ID|COMMAND       show the matrix, evidence and fix (e.g. sed-i-nosuffix, sed)
   unportable matrix [--format md|json] [--family NAME]
   unportable probe [--stock] [--json] [--save PROFILE] [--emit] [--import PROFILE FILE]
-  unportable hook claude|cursor|gemini       agent hook (reads the tool call on stdin)
-  unportable hook install claude [--project] [--dry-run]
+  unportable hook claude|codex|cursor|gemini|antigravity   agent hook (reads the tool call on stdin)
+  unportable hook install AGENT [--project] [--dry-run]
 
 Options
   --targets LIST     platforms to check: ${PROFILE_IDS.join(', ')}, or aliases linux, ubuntu,
