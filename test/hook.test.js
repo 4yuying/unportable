@@ -79,3 +79,23 @@ test('unknown hook agent warns and never blocks', () => {
   assert.equal(r.stdout, '');
   assert.match(r.stderr, /unknown hook agent/);
 });
+
+test('codex and antigravity hooks', () => {
+  if (process.platform === 'darwin') {
+    const codex = JSON.parse(runHook('codex', { hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command: "sed -i 's/a/b/' f" } }).stdout);
+    assert.equal(codex.hookSpecificOutput.permissionDecision, 'deny');
+    const ag = runHook('antigravity', { toolCall: { name: 'run_command', args: { CommandLine: "sed -i 's/a/b/' f" } } });
+    assert.equal(ag.status, 0);
+    const out = JSON.parse(ag.stdout);
+    assert.equal(out.decision, 'deny');
+    assert.match(out.reason, /sed -i\.bak/);
+  }
+  assert.equal(runHook('antigravity', { toolCall: { name: 'run_command', args: { CommandLine: 'git status' } } }).stdout, '');
+  assert.equal(extractCommand({ toolCall: { args: { CommandLine: 'x' } } }), 'x');
+  const c = mergeHook('codex', {}, 'node u hook codex').settings;
+  assert.deepEqual(c, { hooks: { PreToolUse: [{ matcher: '^Bash$', hooks: [{ type: 'command', command: 'node u hook codex', timeout: 10 }] }] } });
+  const a = mergeHook('antigravity', { other: {} }, 'node u hook antigravity').settings;
+  assert.equal(a.unportable.PreToolUse[0].matcher, 'run_command|.*:run_command');
+  assert.ok(a.other);
+  assert.equal(mergeHook('antigravity', a, 'node u hook antigravity').changed, false);
+});

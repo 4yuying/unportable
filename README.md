@@ -158,19 +158,29 @@ Commands that don't involve known tools are let through in under 0.1 s without l
 /plugin install unportable@unportable
 ```
 
-**Hook only**, for Claude Code, Cursor or Gemini CLI. The installer shows the exact change, asks before writing, and keeps a backup:
+**Hook only.** The installer shows the exact change, asks before writing, and keeps a backup:
+
+| Agent | Command | Writes |
+| --- | --- | --- |
+| Claude Code | `hook install claude` | `~/.claude/settings.json` (`--project` for `.claude/`) |
+| OpenAI Codex | `hook install codex` | `~/.codex/hooks.json` (`--project` for `.codex/`). Trust it once with `/hooks` in Codex |
+| Google Antigravity | `hook install antigravity` | `.agents/hooks.json` in the current workspace. Reopen the folder afterwards |
+| Cursor | `hook install cursor` | `~/.cursor/hooks.json` |
+| Gemini CLI | `hook install gemini` | `~/.gemini/settings.json` |
 
 ```bash
-node bin/unportable.js hook install claude      # ~/.claude/settings.json  (--project for .claude/)
-node bin/unportable.js hook install cursor      # ~/.cursor/hooks.json
-node bin/unportable.js hook install gemini      # ~/.gemini/settings.json
+node bin/unportable.js hook install codex
 ```
 
-**Agent Skill.** The skill teaches agents the portable forms and how to lint what they write:
+Codex uses the same PreToolUse contract as Claude Code. For Antigravity, the hook matches the `run_command` tool and answers with `{"decision": "deny", "reason": ...}`.
+
+**Agent Skill**, for Claude Code, Codex, Antigravity, Cursor and any agent that reads `.agents/skills/`. It teaches the agent the portable forms and how to lint what it writes:
 
 ```bash
 npx skills add 4yuying/unportable
 ```
+
+You can also copy `skills/unportable/` into `.agents/skills/` (Codex, Antigravity) or `~/.claude/skills/` (Claude Code). The folder is self-contained and needs only Node.js.
 
 ## CI
 
