@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/unportable-logo.png" width="88" height="88" alt="unportable logo: a shell prompt whose cursor breaks and shifts across a dashed platform line">
+</p>
+
 <h1 align="center">unportable</h1>
 
 <p align="center">

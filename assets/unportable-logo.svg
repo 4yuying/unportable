@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" role="img" aria-label="unportable logo">
+  <title>unportable</title>
+  <defs>
+    <clipPath id="up-l"><path d="M0 0 H180 L132 240 H0 Z"/></clipPath>
+    <clipPath id="up-r"><path d="M180 0 H240 V240 H132 Z"/></clipPath>
+  </defs>
+  <rect width="240" height="240" rx="54" fill="#20252b"/>
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="16">
+    <path d="M48 68 L98 114 L48 160" stroke="#f4f6f8"/>
+    <path d="M108 158 H192" stroke="#f4f6f8" clip-path="url(#up-l)"/>
+    <g clip-path="url(#up-r)"><path d="M116 176 H200" stroke="#fab387"/></g>
+  </g>
+  <path d="M176 40 L134 206" stroke="#fab387" stroke-width="4" stroke-dasharray="8 9" stroke-linecap="round" opacity=".8"/>
+</svg>
