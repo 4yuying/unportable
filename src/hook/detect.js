@@ -69,7 +69,7 @@ function classify(family, bin) {
   const v = firstLine(bin, ['--version']);
   if (/uutils/i.test(v)) return 'uutils';
   if (/BusyBox/.test(v)) return 'busybox';
-  if (/GNU|util-linux/.test(v)) return 'gnu';
+  if (/GNU|util-linux/.test(v)) return process.platform === 'win32' ? 'gitbash' : 'gnu';
   if (/bsdtar/.test(v)) return 'macos';
   return platform === 'darwin' ? 'macos' : linuxDistroProfile();
 }
@@ -93,7 +93,7 @@ export function detectHere({ PATH = process.env.PATH || '', useCache = true } = 
       if (c.key === key) cached = c.families;
     } catch { /* no cache */ }
   }
-  const platformProfile = process.platform === 'darwin' ? 'macos' : process.platform === 'linux' ? linuxDistroProfile() : null;
+  const platformProfile = process.platform === 'darwin' ? 'macos' : process.platform === 'linux' ? linuxDistroProfile() : process.platform === 'win32' ? 'gitbash' : null;
   let families = cached;
   if (!families) {
     families = {};

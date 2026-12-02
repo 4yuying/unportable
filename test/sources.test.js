@@ -135,3 +135,12 @@ test('image and runner names map to profiles', () => {
   assert.equal(shebangShell('#!/bin/dash').shell, 'sh');
   assert.equal(shebangShell('#!/usr/bin/env node').shell, null);
 });
+
+test('Windows runners: bash steps are Git Bash, default steps are PowerShell', async () => {
+  const wf = ['on: push', 'jobs:', '  w:', '    runs-on: windows-latest', '    steps:', '      - run: sed -i "" s/a/b/ f', '      - shell: bash', '        run: sed -i "" s/a/b/ f'].join('\n');
+  const dir = project({ '.github/workflows/w.yml': wf });
+  try {
+    const r = await checkPaths([dir], { targets: TARGETS });
+    assert.deepEqual(r.findings.map((f) => `${f.line}:${f.rule}:${f.broken.map((b) => b.target)}`), ['8:sed-i-empty-separate:gitbash']);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

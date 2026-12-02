@@ -473,7 +473,7 @@ export function runnerProfiles(label) {
   if (/^macos/.test(l)) return ['macos'];
   if (/^ubuntu-(26|27|28)\./.test(l)) return ['uutils'];
   if (/^ubuntu/.test(l)) return ['gnu'];
-  if (/^windows/.test(l)) return ['windows'];
+  if (/^windows/.test(l)) return ['gitbash'];
   return null;
 }
 
@@ -529,7 +529,7 @@ function workflowUnits(file, text, kind) {
   if (!isMap(root)) return [];
   const units = [];
 
-  const stepUnits = (steps, { targets, defaultShell, jobLabel }) => {
+  const stepUnits = (steps, { targets, defaultShell, jobLabel, explicitBash = false }) => {
     if (!isSeq(steps)) return;
     steps.items.forEach((step, idx) => {
       if (!isMap(step)) return;
@@ -538,10 +538,9 @@ function workflowUnits(file, text, kind) {
       const shellSpec = js(get(step, 'shell'));
       let shell = shellSpec ? shellOf(shellSpec) : defaultShell;
       let tg = targets;
-      if (tg && tg.includes('windows')) {
-        if (shell !== 'bash') return; // pwsh / cmd: not shell
-        tg = [...new Set(tg.map((t) => (t === 'windows' ? 'gnu' : t)))];
-      }
+      // Windows runners default to PowerShell; only bash steps (Git Bash) are shell.
+      if (tg && tg.includes('gitbash') && !(shellSpec ? shell === 'bash' : explicitBash)) tg = tg.filter((t) => t !== 'gitbash');
+      if (tg && !tg.length) return;
       if (shell === 'skip') return;
       const name = js(get(step, 'name'));
       const map = scalarMapper(run, text);
@@ -599,7 +598,7 @@ function workflowUnits(file, text, kind) {
     if (cprof && cprof !== 'none') targets = [cprof];
     const jobShell = shellOf(js(get(get(get(job, 'defaults'), 'run'), 'shell'))) || wfShell;
     const defaultShell = jobShell || (cprof === 'busybox' ? 'sh' : 'bash');
-    stepUnits(get(job, 'steps'), { targets, defaultShell, jobLabel: `job "${jobId}"` });
+    stepUnits(get(job, 'steps'), { targets, defaultShell, jobLabel: `job "${jobId}"`, explicitBash: jobShell === 'bash' });
   }
   return units;
 }

@@ -3,7 +3,7 @@
 // whether something is a problem. Rule ids are probe ids.
 import { scanSed } from './sedscript.js';
 
-const LINUX = ['gnu', 'uutils', 'busybox', 'fedora'];
+const LINUX = ['gnu', 'uutils', 'busybox', 'fedora', 'gitbash'];
 
 // Per-probe metadata used in reports. Severity:
 //   error   – the command fails (non-zero exit, usage error, syntax error)
@@ -258,7 +258,8 @@ export const META = {
 // Commands that exist only on some platforms. appliesTo limits the check to
 // the profiles where "missing" is meaningful (stock containers lack many
 // everyday tools, so Linux-only tools are only checked against macOS).
-const MAC = ['macos'];
+// Linux-only tools are checked against hosts whose PATH is the real stock one.
+const MAC = ['macos', 'gitbash'];
 export const AVAILABILITY = {
   timeout: { probe: 'cmd-timeout', appliesTo: MAC },
   tac: { probe: 'cmd-tac', appliesTo: MAC },
