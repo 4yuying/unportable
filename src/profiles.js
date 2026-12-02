@@ -1,7 +1,7 @@
 // Platform profiles: the concrete userlands unportable knows about.
 // Each profile is verified by running data/probes.txt on a real system.
 
-export const PROFILE_IDS = ['macos', 'gnu', 'uutils', 'busybox', 'fedora'];
+export const PROFILE_IDS = ['macos', 'gnu', 'uutils', 'busybox', 'fedora', 'gitbash'];
 
 export const PROFILES = {
   macos: {
@@ -29,6 +29,11 @@ export const PROFILES = {
     detail: 'GNU coreutils, gawk, /bin/sh is bash',
     verifiedOn: 'fedora:latest container',
   },
+  gitbash: {
+    label: 'Windows (Git Bash)',
+    detail: 'Git for Windows: MSYS2 GNU coreutils, gawk, bash 5, Windows paths',
+    verifiedOn: 'GitHub windows-latest runner, Git Bash PATH only',
+  },
 };
 
 // Which implementation each profile ships for each probe family. Used by the
@@ -40,6 +45,7 @@ export const IMPLEMENTATIONS = {
   uutils: { sed: 'gnu', grep: 'gnu', find: 'gnu', xargs: 'gnu', coreutils: 'uutils', awk: 'mawk', tar: 'gnu', getopt: 'util-linux', sh: 'dash', bash: '5' },
   busybox: { sed: 'busybox', grep: 'busybox', find: 'busybox', xargs: 'busybox', coreutils: 'busybox', awk: 'busybox', tar: 'busybox', getopt: 'busybox', sh: 'ash', bash: null },
   fedora: { sed: 'gnu', grep: 'gnu', find: 'gnu', xargs: 'gnu', coreutils: 'gnu', awk: 'gawk', tar: 'gnu', getopt: 'util-linux', sh: 'bash-posix-5', bash: '5' },
+  gitbash: { sed: 'gnu', grep: 'gnu', find: 'gnu', xargs: 'gnu', coreutils: 'gnu-msys', awk: 'gawk', tar: 'gnu', getopt: 'util-linux', sh: 'bash-posix-5', bash: '5' },
 };
 
 // --targets aliases
@@ -58,6 +64,9 @@ const ALIASES = {
   rhel: ['fedora'],
   centos: ['fedora'],
   amazonlinux: ['fedora'],
+  windows: ['gitbash'],
+  win: ['gitbash'],
+  'git-bash': ['gitbash'],
 };
 
 export const DEFAULT_TARGETS = ['macos', 'gnu', 'uutils'];

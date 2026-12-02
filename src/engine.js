@@ -65,7 +65,7 @@ export async function analyzeSnippet(src, ctx) {
       if (mac.length && !linux.length) {
         ctx = { ...ctx, targets: ctx.targets.filter((t) => t === 'macos'), platformNote: `macOS-only: uses ${mac.slice(0, 3).join(', ')}` };
       } else if (linux.length && !mac.length) {
-        ctx = { ...ctx, targets: ctx.targets.filter((t) => t !== 'macos'), platformNote: `Linux-only: uses ${linux.slice(0, 3).join(', ')}` };
+        ctx = { ...ctx, targets: ctx.targets.filter((t) => t !== 'macos' && t !== 'gitbash'), platformNote: `Linux-only: uses ${linux.slice(0, 3).join(', ')}` };
       }
       if (!ctx.targets.length) return [];
     }

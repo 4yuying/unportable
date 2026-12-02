@@ -44,6 +44,9 @@ jobs:
   probe:
     name: Probe / ${{ matrix.profile }}
     runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -55,6 +58,8 @@ jobs:
           - { profile: busybox, runner: ubuntu-latest, image: "alpine:latest", setup: "" }
           # The container is minimal; install the userland a Fedora/RHEL host has.
           - { profile: fedora, runner: ubuntu-latest, image: "fedora:latest", setup: "dnf -y -q install findutils gawk tar util-linux diffutils procps-ng >/dev/null 2>&1" }
+          # Git Bash on a real Windows machine, restricted to Git for Windows' own tools.
+          - { profile: gitbash, runner: windows-latest, image: "", setup: "" }
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -65,8 +70,12 @@ jobs:
       - name: Generate the POSIX sh probe runner
         run: node bin/unportable.js probe --emit > probes.sh
       - name: Run probes (host, system PATH only)
-        if: matrix.image == ''
+        if: matrix.image == '' && runner.os != 'Windows'
         run: UP_PATH=/usr/bin:/bin:/usr/sbin:/sbin sh probes.sh > "results-${{ matrix.profile }}.tsv"
+      - name: Run probes (Git Bash, Git for Windows PATH only)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: UP_PATH=/usr/bin:/bin:/mingw64/bin sh probes.sh > "results-${{ matrix.profile }}.tsv"
       - name: Run probes (container)
         if: matrix.image != ''
         env:
@@ -75,6 +84,7 @@ jobs:
           SETUP: ${{ matrix.setup }}
         run: docker run --rm -e SETUP -v "$PWD:/w:ro" "$IMAGE" sh -c 'eval "${SETUP:-true}"; sh /w/probes.sh' > "results-$PROFILE.tsv"
       - name: Summary
+        shell: bash
         env:
           PROFILE: ${{ matrix.profile }}
         run: |
@@ -104,7 +114,7 @@ jobs:
           merge-multiple: true
       - name: Import results
         run: |
-          for p in macos gnu uutils busybox fedora; do
+          for p in macos gnu uutils busybox fedora gitbash; do
             node bin/unportable.js probe --import "$p" "results-$p.tsv" --source ci
           done
           node bin/unportable.js matrix --format md > docs/matrix.md

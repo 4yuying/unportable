@@ -81,3 +81,8 @@ test('emitted runner is valid POSIX sh and runs a probe end to end', () => {
 test('shQuote survives single quotes', () => {
   assert.equal(shQuote("a'b"), `'a'\\''b'`);
 });
+
+test('probe file with Windows line endings parses the same', () => {
+  const [p] = parseProbes('## a\r\nfamily: sed\r\ntitle: t\r\nrun: |\r\n  x\r\n  y\r\n');
+  assert.equal(p.run, 'x\ny');
+});

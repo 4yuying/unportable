@@ -49,7 +49,8 @@ export async function checkPaths(paths, { targets, infer = true, minSeverity = '
 const PATH_RULES = [
   { re: /^(macos|mac|darwin|osx|ios)$/i, profiles: ['macos'], note: 'macOS-only (path)' },
   { re: /^(linux|debian|ubuntu|deb|rpm|fedora|rhel|centos|alpine|flatpak|snap|appimage|systemd)$/i, profiles: ['gnu', 'uutils', 'busybox', 'fedora'], note: 'Linux-only (path)' },
-  { re: /^(windows|win|win32|win64|cygwin|msys|mingw|freebsd|openbsd|netbsd|bsd|solaris|illumos|aix)$/i, skip: true },
+  { re: /^(windows|win|win32|win64|cygwin|msys|mingw)$/i, profiles: ['gitbash'], note: 'Windows-only (path)' },
+  { re: /^(freebsd|openbsd|netbsd|bsd|solaris|illumos|aix)$/i, skip: true },
 ];
 export function pathPlatform(file, cwd = process.cwd()) {
   const rel = displayPath(file, cwd).split(/[\\/]/);

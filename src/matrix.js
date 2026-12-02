@@ -35,7 +35,9 @@ export function support(probeId, profile) {
     return { ok: r.na ? null : r.ok, verified: true, err: r.err || '', out: r.out || '', rc: r.rc ?? null, date: prof.meta?.date || prof.date || null, os: prof.meta?.os || null };
   }
   if (probe.requires === 'bash' && profile === 'busybox') return { ok: null, verified: false };
-  return { ok: !probe.fails.includes(profile), verified: false };
+  // Git Bash ships GNU tools, gawk and bash like Fedora; until verified, borrow its expectations.
+  const doc = profile === 'gitbash' && !probe.fails.includes('gitbash') ? 'fedora' : profile;
+  return { ok: !probe.fails.includes(doc), verified: false };
 }
 
 export function profileVerification(profile) {

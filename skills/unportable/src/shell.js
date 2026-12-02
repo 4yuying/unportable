@@ -195,7 +195,7 @@ function unwrapArgs(name, args) {
 // ...; fi` is already portable. Each command remembers which platforms can
 // reach it, so a branch is only judged for the platforms that run it.
 
-const ALL_PROFILES = ['macos', 'gnu', 'uutils', 'busybox', 'fedora'];
+const ALL_PROFILES = ['macos', 'gnu', 'uutils', 'busybox', 'fedora', 'gitbash'];
 const LINUX_PROFILES = ['gnu', 'uutils', 'busybox', 'fedora'];
 const GNU_VERSION_FLAG = /\b(sed|date|stat|grep|find|xargs|ls|cp|mv|readlink|realpath|base64|sort|head|tail|touch|mktemp|du|wc|cut|tr|split|ln|install|awk)\s+--version\b/;
 
@@ -207,6 +207,7 @@ export function conditionGuard(text) {
   let yes = null;
   if (/uname|OSTYPE/.test(t)) {
     if (/darwin|macos/i.test(t)) yes = ['macos'];
+    else if (/mingw|msys|cygwin|windows/i.test(t)) yes = ['gitbash'];
     else if (/linux/i.test(t)) yes = LINUX_PROFILES;
     if (yes && neq) yes = ALL_PROFILES.filter((p) => !yes.includes(p));
   } else if (GNU_VERSION_FLAG.test(t)) {
@@ -477,6 +478,7 @@ export function extract(root) {
       const pats = item.childrenForFieldName('value').map((p) => p.text);
       let yes = null;
       if (pats.some((p) => /darwin|mac/i.test(p))) yes = ['macos'];
+      else if (pats.some((p) => /mingw|msys|cygwin|win/i.test(p))) yes = ['gitbash'];
       else if (pats.some((p) => /linux/i.test(p))) yes = LINUX_PROFILES;
       else if (pats.some((p) => p === '*')) yes = ALL_PROFILES.filter((p) => !seen.has(p));
       if (yes) yes.forEach((p) => seen.add(p));

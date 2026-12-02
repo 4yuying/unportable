@@ -54,7 +54,7 @@ out: b\na
 ## sed-i-empty-separate
 family: sed
 title: sed -i '' (BSD form with an empty suffix argument)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 setup: printf 'a\n' > f
 run: sed -i '' 's/a/b/' f && cat f
 out: b
@@ -63,7 +63,7 @@ note: GNU and BusyBox sed take '' as the script and try to open the real script 
 ## sed-i-suffix-typo
 family: sed
 title: sed -ie / -in (letters after -i become the backup suffix)
-fails: macos gnu uutils busybox fedora
+fails: macos gnu uutils busybox fedora gitbash
 setup: printf 'a\n' > f
 run: sed -ie 's/a/b/' f && ls
 out: f
@@ -309,7 +309,7 @@ out: a1
 ## grep-escape-d
 family: grep
 title: \d in grep -E / basic grep (not Perl mode)
-fails: gnu uutils fedora
+fails: gnu uutils fedora gitbash
 run: echo a1 | grep -E 'a\d'
 out: a1
 note: Outside -P, \d is not a digit class. GNU grep warns "stray \ before d" and looks for the letter d.
@@ -384,7 +384,7 @@ out: ./x
 ## find-bsd-options
 family: find
 title: find -d / -x / -s (BSD options before the path)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 setup: mkdir -p a/b
 run: find -dx . -name b
 out: ./a/b
@@ -416,7 +416,7 @@ out: ./ab
 ## find-E
 family: find
 title: find -E (BSD extended regex flag)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 setup: touch ab
 run: find -E . -regex '.*/a+b'
 out: ./ab
@@ -424,7 +424,7 @@ out: ./ab
 ## find-executable
 family: find
 title: find -executable
-fails: macos
+fails: macos gitbash
 setup: touch x && chmod +x x
 run: find . -name x -executable
 out: ./x
@@ -469,7 +469,7 @@ out: ./a/b
 ## find-perm-plus
 family: find
 title: find -perm +MODE (removed from GNU find)
-fails: gnu uutils fedora
+fails: gnu uutils fedora gitbash
 setup: touch x && chmod 755 x
 run: find . -name x -perm +111
 out: ./x
@@ -477,7 +477,7 @@ out: ./x
 ## find-perm-slash
 family: find
 title: find -perm /MODE (any of these bits)
-fails: macos
+fails: macos gitbash
 setup: touch x && chmod 755 x
 run: find . -name x -perm /111
 out: ./x
@@ -485,6 +485,7 @@ out: ./x
 ## find-perm-dash
 family: find
 title: find -perm -MODE (all of these bits) — portable
+fails: gitbash
 setup: touch x && chmod 755 x
 run: find . -name x -perm -100
 out: ./x
@@ -492,7 +493,7 @@ out: ./x
 ## find-depth-n
 family: find
 title: find -depth N (BSD depth test)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 setup: mkdir -p a/b
 run: find . -depth 2
 out: ./a/b
@@ -622,14 +623,14 @@ out: ok
 ## date-v
 family: coreutils
 title: date -v+1d (BSD date arithmetic)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: date -v+1d +%Y | grep -Eq '^[0-9]{4}$' && echo ok
 out: ok
 
 ## date-j-f
 family: coreutils
 title: date -j -f FORMAT (BSD date parsing)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: date -j -f '%Y-%m-%d' 2024-01-02 +%Y%m%d
 out: 20240102
 
@@ -651,7 +652,7 @@ out: 2020
 ## date-r-seconds
 family: coreutils
 title: date -r SECONDS (BSD: format an epoch value)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: date -r 86400 +%F
 out: 1970-01-02
 
@@ -717,7 +718,7 @@ out: 3
 ## stat-f-bsd
 family: coreutils
 title: stat -f FORMAT (BSD format flag; GNU -f means file system)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 setup: printf abc > f
 run: stat -f %z f
 out: 3
@@ -727,6 +728,7 @@ out: 3
 ## readlink-f
 family: coreutils
 title: readlink -f
+fails: gitbash
 setup: mkdir d && ln -s d l
 run: readlink -f l | sed 's|.*/||'
 out: d
@@ -791,7 +793,7 @@ out: abc
 ## base64-D
 family: coreutils
 title: base64 -D (old macOS decode flag)
-fails: gnu busybox fedora
+fails: gnu busybox fedora gitbash
 run: printf YWJj | base64 -D
 out: abc
 
@@ -819,7 +821,7 @@ out: ok
 ## mktemp-t-prefix
 family: coreutils
 title: mktemp -t PREFIX (BSD: prefix in $TMPDIR)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: f=$(mktemp -t up) && test -f "$f" && rm -f "$f" && echo ok
 out: ok
 
@@ -893,7 +895,7 @@ out: 2
 ## tail-r
 family: coreutils
 title: tail -r (BSD reverse)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: printf '1\n2\n' | tail -r
 out: 2\n1
 
@@ -976,7 +978,7 @@ out: ok
 ## chmod-option-after-operand
 family: coreutils
 title: chmod MODE FILE -R (option after operands)
-fails: macos
+fails: macos gitbash
 setup: mkdir d && touch d/f
 run: chmod 700 d -R && ls -l d | grep -c '^-rwx'
 out: 1
@@ -984,7 +986,7 @@ out: 1
 ## ln-option-after-operand
 family: coreutils
 title: ln TARGET LINK -s (option after operands)
-fails: macos
+fails: macos gitbash
 setup: touch t
 run: ln t l -s && test -L l && echo ok
 out: ok
@@ -1096,7 +1098,7 @@ out: f
 ## ln-r
 family: coreutils
 title: ln -r (relative symlink)
-fails: macos busybox
+fails: macos busybox gitbash
 setup: mkdir d && touch d/f
 run: ln -sr d/f l && readlink l
 out: d/f
@@ -1112,7 +1114,7 @@ out: f
 ## chmod-reference
 family: coreutils
 title: chmod --reference=FILE
-fails: macos busybox
+fails: macos busybox gitbash
 setup: touch a b && chmod 600 a
 run: chmod --reference=a b && ls -l b | cut -c1-10
 out: -rw-------
@@ -1296,7 +1298,7 @@ out: e/
 ## tar-s
 family: tar
 title: tar -s /old/new/ (bsdtar name rewriting)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 setup: mkdir d && touch d/f
 run: tar -cf t.tar -s '/^d/e/' d && tar -tf t.tar | head -n 1
 out: e/
@@ -1406,84 +1408,84 @@ out: d41d8cd9
 ## cmd-md5
 family: avail
 title: md5 command (macOS)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: printf '' | md5 | cut -c1-8
 out: d41d8cd9
 
 ## cmd-shasum
 family: avail
 title: shasum -a 256 (Perl script shipped with macOS)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: printf '' | shasum -a 256 | cut -c1-8
 out: e3b0c442
 
 ## cmd-setsid
 family: avail
 title: setsid command
-fails: macos
+fails: macos gitbash
 run: setsid true && echo ok
 out: ok
 
 ## cmd-flock
 family: avail
 title: flock command
-fails: macos
+fails: macos gitbash
 run: flock /dev/null true && echo ok
 out: ok
 
 ## cmd-getent
 family: avail
 title: getent command
-fails: macos
+fails: macos gitbash
 run: getent passwd root | cut -d: -f1
 out: root
 
 ## cmd-free
 family: avail
 title: free command
-fails: macos
+fails: macos gitbash
 run: command -v free >/dev/null && echo ok
 out: ok
 
 ## cmd-pidof
 family: avail
 title: pidof command
-fails: macos
+fails: macos gitbash
 run: command -v pidof >/dev/null && echo ok
 out: ok
 
 ## cmd-ip
 family: avail
 title: ip command (iproute2)
-fails: macos gnu uutils fedora
+fails: macos gnu uutils fedora gitbash
 run: command -v ip >/dev/null && echo ok
 out: ok
 
 ## cmd-ss
 family: avail
 title: ss command
-fails: macos gnu uutils busybox fedora
+fails: macos gnu uutils busybox fedora gitbash
 run: command -v ss >/dev/null && echo ok
 out: ok
 
 ## cmd-xdg-open
 family: avail
 title: xdg-open command
-fails: macos gnu uutils busybox fedora
+fails: macos gnu uutils busybox fedora gitbash
 run: command -v xdg-open >/dev/null && echo ok
 out: ok
 
 ## cmd-watch
 family: avail
 title: watch command
-fails: macos
+fails: macos gitbash
 run: command -v watch >/dev/null && echo ok
 out: ok
 
 ## cmd-wget
 family: avail
 title: wget command
-fails: macos gnu uutils fedora
+fails: macos gnu uutils fedora gitbash
 run: command -v wget >/dev/null && echo ok
 out: ok
 
@@ -1497,42 +1499,42 @@ out: ok
 ## cmd-pbcopy
 family: avail
 title: pbcopy / pbpaste (macOS clipboard)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: command -v pbcopy >/dev/null && echo ok
 out: ok
 
 ## cmd-open
 family: avail
 title: open (macOS: open a file or URL)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: command -v open >/dev/null && echo ok
 out: ok
 
 ## cmd-sw_vers
 family: avail
 title: sw_vers / defaults / launchctl / osascript (macOS system tools)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: command -v sw_vers >/dev/null && echo ok
 out: ok
 
 ## cmd-ditto
 family: avail
 title: ditto (macOS copy tool)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: command -v ditto >/dev/null && echo ok
 out: ok
 
 ## cmd-jot
 family: avail
 title: jot (BSD sequence generator)
-fails: gnu uutils busybox fedora
+fails: gnu uutils busybox fedora gitbash
 run: jot 3 | paste -s -d, -
 out: 1,2,3
 
 ## cmd-gsed
 family: avail
 title: gsed / gdate / gtimeout (Homebrew GNU names)
-fails: macos gnu uutils busybox fedora
+fails: macos gnu uutils busybox fedora gitbash
 run: command -v gsed >/dev/null && echo ok
 out: ok
 note: Homebrew installs GNU tools with a g prefix on macOS. Linux has no gsed, gdate or gtimeout; the plain names are already GNU there.
@@ -1554,7 +1556,7 @@ out: ok
 ## cmd-python
 family: avail
 title: python (unversioned)
-fails: macos gnu uutils busybox fedora
+fails: macos gnu uutils busybox fedora gitbash
 run: command -v python >/dev/null && echo ok
 out: ok
 

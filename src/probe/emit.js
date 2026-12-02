@@ -61,7 +61,7 @@ up_probe() {
 up_meta runner unportable-${VERSION}
 up_meta date "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 up_meta uname "$(uname -srm 2>/dev/null)"
-up_meta os "$( ( . /etc/os-release 2>/dev/null && printf '%s' "$PRETTY_NAME" ) || printf '%s %s' "$(sw_vers -productName 2>/dev/null)" "$(sw_vers -productVersion 2>/dev/null)" )"
+up_meta os "$( ( . /etc/os-release 2>/dev/null && printf '%s' "$PRETTY_NAME" ) || { command -v sw_vers >/dev/null 2>&1 && printf '%s %s' "$(sw_vers -productName)" "$(sw_vers -productVersion)"; } || { case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) printf 'Windows (%s)' "$(uname -s)";; esac; } )"
 up_meta sh "$(ls -l /bin/sh 2>/dev/null | sed 's/.* //')"
 up_meta ls "$(ls --version 2>&1 | head -n 1)"
 up_meta date_cmd "$(date --version 2>&1 | head -n 1)"
