@@ -8,7 +8,7 @@ const FAMILIES = new Set(['sed', 'grep', 'find', 'xargs', 'coreutils', 'awk', 't
 
 export function parseProbes(text, file = 'probes.txt') {
   const probes = [];
-  const lines = text.split('\n');
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
   let cur = null;
   let block = null; // { key, lines }
 

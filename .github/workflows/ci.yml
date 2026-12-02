@@ -44,6 +44,9 @@ jobs:
   probe:
     name: Probe / ${{ matrix.profile }}
     runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 10
     strategy:
       fail-fast: false
