@@ -4,8 +4,13 @@
 // Actions workflows and composite actions, Dockerfiles.
 import { readFileSync, statSync, readdirSync, openSync, readSync, closeSync } from 'node:fs';
 import { join, basename, relative, sep } from 'node:path';
-import { spawnSync } from 'node:child_process';
-import { parseDocument, isMap, isSeq, isScalar } from '../vendor/yaml/dist/index.js';
+import { execFile } from 'node:child_process';
+// The YAML parser is ~100 ms to load, so it is imported only for workflow files.
+let YAML = null;
+const loadYaml = async () => (YAML ||= await import('../vendor/yaml/dist/index.js'));
+const isMap = (n) => YAML.isMap(n);
+const isSeq = (n) => YAML.isSeq(n);
+const isScalar = (n) => YAML.isScalar(n);
 import { lineIndex } from './engine.js';
 import { profileLabel } from './profiles.js';
 
@@ -40,10 +45,21 @@ function readHead(file) {
   } catch { return ''; }
 }
 
-function gitFiles(dir) {
-  const r = spawnSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-  if (r.status !== 0) return null;
-  return r.stdout.split('\0').filter(Boolean).map((f) => join(dir, f));
+function git(dir, args) {
+  return new Promise((resolve) => {
+    execFile('git', args, { cwd: dir, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }, (err, out) => resolve(err ? null : out));
+  });
+}
+
+// Tracked and untracked (not ignored) files. Listing untracked files walks the
+// tree, so both queries run at the same time.
+async function gitFiles(dir) {
+  const [cached, others] = await Promise.all([
+    git(dir, ['ls-files', '-z', '--cached']),
+    git(dir, ['ls-files', '-z', '--others', '--exclude-standard']),
+  ]);
+  if (cached === null) return null;
+  return [...cached.split('\0'), ...(others || '').split('\0')].filter(Boolean).map((f) => join(dir, f));
 }
 
 function walk(dir, out) {
@@ -54,26 +70,40 @@ function walk(dir, out) {
   }
 }
 
-export function discover(paths) {
+// Cheap name-only test: can this path be something we lint?
+const MAYBE = /(^|[\\/])(GNUmakefile|makefile|Makefile|package\.json|action\.ya?ml|Dockerfile[^\\/]*|Containerfile[^\\/]*|[^\\/]*\.(mk|sh|bash|dash|ash|ksh|zsh|dockerfile|containerfile|ya?ml)|[^\\/.]+|\.[^\\/.]+)$/i;
+
+export async function discover(paths) {
   const files = [];
+  const seen = new Set();
   for (const p of paths) {
     let st;
     try { st = statSync(p); } catch { throw new Error(`no such file or directory: ${p}`); }
-    if (st.isFile()) { files.push({ path: p, kind: classify(p) || guessExplicit(p) }); continue; }
-    const list = gitFiles(p) || (() => { const o = []; walk(p, o); return o; })();
+    if (st.isFile()) {
+      const kind = classify(p) || guessExplicit(p);
+      if (kind) files.push({ path: p, kind });
+      continue;
+    }
+    const list = (await gitFiles(p)) || (() => { const o = []; walk(p, o); return o; })();
     for (const f of list) {
+      if (seen.has(f) || !MAYBE.test(f)) continue;
+      seen.add(f);
+      const kind = classify(f);
+      if (!kind) continue;
       let s;
       try { s = statSync(f); } catch { continue; }
-      if (!s.isFile() || s.size > 2_000_000) continue;
-      const kind = classify(f);
-      if (kind) files.push({ path: f, kind });
+      if (s.isFile() && s.size <= 2_000_000) files.push({ path: f, kind });
     }
   }
   return files;
 }
 
+// A file named on the command line: lint it as a script unless it is clearly
+// something else (another language, or a non-shell shebang).
 function guessExplicit(p) {
-  // A file named explicitly on the command line is treated as a shell script.
+  const head = readHead(p);
+  if (head.startsWith('#!')) return shebangShell(head.split('\n')[0])?.shell ? 'script' : null;
+  if (/\.[a-z0-9]+$/i.test(basename(p)) && !/\.(sh|bash|txt|cmd|command|in)$/i.test(p)) return null;
   return 'script';
 }
 
@@ -523,7 +553,7 @@ function shellOf(spec) {
 function workflowUnits(file, text, kind) {
   const li = lineIndex(text);
   let doc;
-  try { doc = parseDocument(text, { keepSourceTokens: false }); } catch { return []; }
+  try { doc = YAML.parseDocument(text, { keepSourceTokens: false }); } catch { return []; }
   if (doc.errors?.length) return [];
   const root = doc.contents;
   if (!isMap(root)) return [];
@@ -605,8 +635,9 @@ function workflowUnits(file, text, kind) {
 
 // ───────────────────────────── entry ─────────────────────────────────
 
-export function unitsForFile(path, kind) {
+export async function unitsForFile(path, kind) {
   const text = readFileSync(path, 'utf8');
+  if (kind === 'workflow' || kind === 'action') await loadYaml();
   switch (kind) {
     case 'script': return scriptUnits(path, text);
     case 'makefile': return makefileUnits(path, text);

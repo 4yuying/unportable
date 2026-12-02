@@ -72,3 +72,10 @@ test('installer merges into existing settings and is idempotent', () => {
   const gemini = mergeHook('gemini', {}, 'node u hook gemini').settings;
   assert.equal(gemini.hooks.BeforeTool[0].matcher, 'run_shell_command');
 });
+
+test('unknown hook agent warns and never blocks', () => {
+  const r = runHook('bogus', { tool_input: { command: "sed -i 's/a/b/' f" } });
+  assert.equal(r.status, 0);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /unknown hook agent/);
+});

@@ -143,8 +143,8 @@ function cmdMatrix(opts) {
     process.stdout.write(matrixMarkdown(list));
     return 0;
   }
-  const out = [`${'probe'.padEnd(32)} ${PROFILE_IDS.map((t) => profileLabel(t).slice(0, 12).padEnd(13)).join('')}`];
-  for (const p of list) out.push(`${p.id.padEnd(32)} ${PROFILE_IDS.map((t) => { const s = support(p.id, t); return cell(s.ok, s.verified).padEnd(13); }).join('')}`);
+  const out = [`${'probe'.padEnd(32)} ${PROFILE_IDS.map((t) => profileLabel(t).slice(0, 18).padEnd(19)).join('')}`];
+  for (const p of list) out.push(`${p.id.padEnd(32)} ${PROFILE_IDS.map((t) => { const s = support(p.id, t); return cell(s.ok, s.verified).padEnd(19); }).join('')}`);
   out.push('', c.dim('✓ works  ✗ fails or differs  ? documented, not yet verified  n/a not applicable'));
   out.push(c.dim(`evidence: ${evidenceLine(PROFILE_IDS)}`));
   process.stdout.write(out.join('\n') + '\n');

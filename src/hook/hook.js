@@ -52,7 +52,14 @@ export async function evaluateCommand(command, { here = detectHere() } = {}) {
   return { findings: findings.filter((f) => f.severity !== 'info'), here };
 }
 
+const AGENTS = new Set(['claude', 'cursor', 'gemini', 'generic']);
+
 export async function runHook(agent, opts = {}) {
+  // A misconfigured hook must never block the agent: warn and let commands run.
+  if (!AGENTS.has(agent)) {
+    process.stderr.write(`unportable: unknown hook agent "${agent}" (claude, cursor, gemini, generic); allowing the command\n`);
+    return 0;
+  }
   try {
     const raw = await readStdin();
     let data = {};
